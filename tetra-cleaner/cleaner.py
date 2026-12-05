@@ -216,7 +216,7 @@ def compute_sizes():
     return [(name, fn()) for name, fn, _ in TARGETS]
 
 
-def render(font, font_b, sizes, message):
+def render(font, font_b, font_s, sizes, message):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     du = shutil.disk_usage("/")
@@ -237,8 +237,8 @@ def render(font, font_b, sizes, message):
     d.text((W - 8 - d.textlength(s, font=font), y + 7), s, font=font, fill=ACCENT)
     if message:
         d.text((8, 122), message, font=font, fill=GOOD)
-    d.text((4, 152), "Enter: clean  r: refresh  i: help  Esc: quit",
-           font=font, fill=DIM)
+    d.text((4, 154), "Enter: clean  r: refresh  i: help  Esc: quit",
+           font=font_s, fill=DIM)
     return img
 
 
@@ -267,11 +267,12 @@ def main():
     fb = FB()
     font = ImageFont.truetype(FONT_PATH, 13)
     font_b = ImageFont.truetype(FONT_PATH, 14)
+    font_s = ImageFont.truetype(FONT_PATH, 11)
     sizes = compute_sizes()
     message = ""
     try:
         while True:
-            fb.show(render(font, font_b, sizes, message))
+            fb.show(render(font, font_b, font_s, sizes, message))
             k = read_key(0.3)
             if k in ("\x1b", "q"):
                 break
@@ -284,7 +285,7 @@ def main():
                 message = ""
             elif k == "\r":
                 before = sum(s for _, s in sizes)
-                fb.show(render(font, font_b, sizes, "Cleaning..."))
+                fb.show(render(font, font_b, font_s, sizes, "Cleaning..."))
                 for _, _, clean_fn in TARGETS:
                     try:
                         clean_fn()
