@@ -2,7 +2,7 @@
 """tetra-files: local + remote file manager for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.3.0
+Version: 1.3.1
 An original app written from scratch by Tetra; it is not based on
 any existing program. Local files are handled directly. Remote
 sides are read from ~/.config/tetra-files/hosts.json (a JSON list
@@ -818,6 +818,37 @@ class App:
                         pane.refresh(self.busy)
                 return
 
+    def choose_key(self):
+        opts = ["default key", "custom path..."]
+        sel = 0
+        while True:
+            img = Image.new("RGB", (W, H), BG)
+            d = ImageDraw.Draw(img)
+            d.text((8, 30), "New host 5/5: key", font=self.font_b,
+                   fill=ACCENT)
+            y = 60
+            for i, o in enumerate(opts):
+                if i == sel:
+                    d.rectangle([0, y - 1, W, y + 14], fill=SEL)
+                d.text((8, y), o, font=self.font, fill=FG)
+                y += 17
+            d.text((8, 106), "default = ~/.ssh/id_ed25519",
+                   font=self.font, fill=DIM)
+            d.text((8, 122), "Enter: OK   Esc: cancel",
+                   font=self.font, fill=DIM)
+            self.show(img)
+            ev = read_event(0.3)
+            if ev is None:
+                continue
+            if ev == "ESC":
+                return None
+            if ev in ("j", "DOWN"):
+                sel = min(sel + 1, len(opts) - 1)
+            elif ev in ("k", "UP"):
+                sel = max(sel - 1, 0)
+            elif ev == "ENTER":
+                return "custom" if sel == 1 else "default"
+
     def add_host(self):
         name = self.line_editor("New host 1/5: name", "")
         if name is None:
@@ -835,11 +866,16 @@ class App:
         path = self.line_editor("New host 4/5: start path", "/")
         if path is None:
             return False
-        key = self.line_editor("New host 5/5: key path",
-                               "~/.ssh/id_ed25519")
-        if key is None:
+        which = self.choose_key()
+        if which is None:
             return False
-        key = key.strip()
+        if which == "custom":
+            key = self.line_editor("New host 5/5: key path", "~/.ssh/")
+            if key is None:
+                return False
+            key = key.strip()
+        else:
+            key = ""
         h = {"name": name, "type": "ssh", "host": host.strip(),
              "user": user.strip(), "path": path.strip() or "/",
              "key": key if key and key != "~/.ssh/id_ed25519" else None}
