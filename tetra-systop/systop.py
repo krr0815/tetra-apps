@@ -242,8 +242,8 @@ def main():
         print("numpy/PIL/evdev missing", file=sys.stderr)
         return 1
     ncpu = os.cpu_count() or 1
-    font = ImageFont.truetype(FONT, 11)
-    font_b = ImageFont.truetype(FONT, 11)
+    font = ImageFont.truetype(FONT, 13)
+    font_b = ImageFont.truetype(FONT, 13)
 
     fb = open(FB, "r+b")
     mm = mmap.mmap(fb.fileno(), W * H * 2, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
@@ -273,10 +273,10 @@ def main():
                 (" Esc / q quit", (225, 225, 225)),
                 ("Press any key", (150, 150, 150)),
             ]
-            y = 22
+            y = 20
             for text, color in lines:
                 draw.text((8, y), text, fill=color, font=font)
-                y += 14
+                y += 15
             mm.seek(0)
             mm.write(image_to_rgb565(img))
         while True:
@@ -301,33 +301,33 @@ def main():
             draw = ImageDraw.Draw(img)
             draw.font = font
             temp = read_temp()
-            draw.text((2, 1), "CPU", fill=(150, 255, 170), font=font_b)
-            draw_bar(draw, 32, 3, 84, cpu_pct, f"{cpu_pct:3.0f}% {temp:.0f}C")
-            draw.text((196, 1), f"{ncpu}core", fill=(160, 160, 160), font=font)
-            draw.text((2, 15), "MEM", fill=(150, 255, 170), font=font_b)
-            draw_bar(draw, 32, 17, 84, mem_pct,
+            draw.text((2, 0), "CPU", fill=(150, 255, 170), font=font_b)
+            draw_bar(draw, 32, 2, 84, cpu_pct, f"{cpu_pct:3.0f}% {temp:.0f}C")
+            draw.text((196, 0), f"{ncpu}core", fill=(160, 160, 160), font=font)
+            draw.text((2, 16), "MEM", fill=(150, 255, 170), font=font_b)
+            draw_bar(draw, 32, 18, 84, mem_pct,
                      f"{mem_used // 1024}/{mem_total // 1024}M")
             if page == 0:
                 sort_label = "MEM" if sort_mem else "CPU"
-                draw.text((196, 15), f"sort:{sort_label}", fill=(160, 160, 160), font=font)
+                draw.text((196, 16), f"sort:{sort_label}", fill=(160, 160, 160), font=font)
             else:
-                draw.text((196, 15), "page 2/2", fill=(160, 160, 160), font=font)
+                draw.text((196, 16), "page 2/2", fill=(160, 160, 160), font=font)
 
-            visible = (H - 44) // 13
+            visible = (H - 50) // 15
             if page == 0:
-                draw.rectangle([0, 30, W, 42], fill=(30, 60, 35))
-                draw.text((2, 30), f"{'PID':>6} {'CPU%':>5} {'MEM%':>5} COMMAND",
+                draw.rectangle([0, 32, W, 47], fill=(30, 60, 35))
+                draw.text((2, 34), f"{'PID':>6} {'CPU%':>5} {'MEM%':>5} COMMAND",
                           fill=(220, 255, 220), font=font)
                 offset = max(0, min(offset, max(len(rows) - visible, 0)))
-                y = 44
+                y = 50
                 for pid, pcpu, pmem, comm, _rss in rows[offset:offset + visible]:
-                    line = f"{pid:>6} {pcpu:4.0f}% {pmem:4.1f}% {comm[:26]}"
+                    line = f"{pid:>6} {pcpu:4.0f}% {pmem:4.1f}% {comm[:20]}"
                     col = (255, 220, 120) if pcpu >= 50 else (215, 215, 215)
                     draw.text((2, y), line, fill=col, font=font)
-                    y += 13
+                    y += 15
             else:
-                draw.rectangle([0, 30, W, 42], fill=(30, 60, 35))
-                draw.text((2, 30), "SYSTEM INFO", fill=(220, 255, 220), font=font)
+                draw.rectangle([0, 32, W, 47], fill=(30, 60, 35))
+                draw.text((2, 34), "SYSTEM INFO", fill=(220, 255, 220), font=font)
                 with open("/proc/uptime") as f:
                     up = int(float(f.read().split()[0]))
                 uh, um = up // 3600, (up % 3600) // 60
@@ -342,11 +342,11 @@ def main():
                 ]
                 lines = sys_static + dyn
                 offset = max(0, min(offset, max(len(lines) - visible, 0)))
-                y = 44
+                y = 50
                 for label, value in lines[offset:offset + visible]:
                     draw.text((2, y), f"{label:<7}", fill=(150, 255, 170), font=font)
-                    draw.text((62, y), value[:38], fill=(225, 225, 225), font=font)
-                    y += 13
+                    draw.text((62, y), value[:32], fill=(225, 225, 225), font=font)
+                    y += 15
             mm.seek(0)
             mm.write(image_to_rgb565(img))
 

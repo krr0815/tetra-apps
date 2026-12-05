@@ -23,6 +23,16 @@ import time
 
 from PIL import Image, ImageDraw, ImageFont
 
+FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+
+
+def ui_font():
+    try:
+        return ImageFont.truetype(FONT_PATH, 13)
+    except OSError:
+        return ImageFont.load_default()
+
+
 FB_DEV = "/dev/fb0"
 W, H = 320, 170
 BPP = 2
@@ -71,14 +81,11 @@ def load_and_fit(path):
 def banner_image(lines):
     canvas = Image.new("RGB", (W, H), (0, 0, 0))
     draw = ImageDraw.Draw(canvas)
-    try:
-        font = ImageFont.load_default()
-    except OSError:
-        font = None
-    y = 20
+    font = ui_font()
+    y = 18
     for line in lines:
         draw.text((10, y), line, fill=(255, 255, 255), font=font)
-        y += 16
+        y += 18
     return canvas
 
 
@@ -247,10 +254,7 @@ def main():
         def draw_grid(sel):
             canvas = Image.new("RGB", (W, H), (0, 0, 0))
             draw = ImageDraw.Draw(canvas)
-            try:
-                font = ImageFont.load_default()
-            except OSError:
-                font = None
+            font = ui_font()
             base = (sel // (COLS * 2)) * (COLS * 2)
             for j, path in enumerate(files[base:base + COLS * 2]):
                 i = base + j
@@ -259,9 +263,9 @@ def main():
                 th = get_thumb(path)
                 canvas.paste(th, (cx + (CW - th.width) // 2, cy + 3))
                 name = os.path.basename(path)
-                if len(name) > 15:
-                    name = name[:14] + "~"
-                draw.text((cx + 4, cy + CH - 13), name,
+                if len(name) > 12:
+                    name = name[:11] + "~"
+                draw.text((cx + 4, cy + CH - 16), name,
                           fill=(200, 200, 200), font=font)
                 if i == sel:
                     draw.rectangle([cx + 1, cy + 1, cx + CW - 2, cy + CH - 2],
@@ -311,10 +315,7 @@ def main():
         def draw_help():
             canvas = Image.new("RGB", (W, H), (10, 10, 16))
             draw = ImageDraw.Draw(canvas)
-            try:
-                font = ImageFont.load_default()
-            except OSError:
-                font = None
+            font = ui_font()
             lines = [
                 ("Images - Key Help", (255, 210, 0)),
                 ("[Grid]", (120, 220, 130)),
@@ -328,7 +329,7 @@ def main():
                 (" Esc / Enter : back", (220, 220, 220)),
                 ("Press any key", (140, 140, 140)),
             ]
-            y = 5
+            y = 4
             for text, color in lines:
                 draw.text((8, y), text, fill=color, font=font)
                 y += 15

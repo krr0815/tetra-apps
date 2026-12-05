@@ -44,7 +44,7 @@ CONFIG_DIR = os.path.join(os.path.expanduser("~"),
                           ".config", "tetra-files")
 CONFIG_PATH = os.path.join(CONFIG_DIR, "hosts.json")
 MAX_ENTRIES = 500
-ROWS = 10
+ROWS = 8
 
 IMG_EXTS = (".jpg", ".jpeg", ".png", ".bmp", ".gif")
 VIEWER = "/usr/share/APPLaunch/apps/tetra-images/viewer.py"
@@ -546,13 +546,13 @@ class App:
     def __init__(self, mm):
         self.mm = mm
         try:
-            self.font = ImageFont.truetype(FONT_MONO, 11)
-            self.font_b = ImageFont.truetype(FONT_MONO, 12)
+            self.font = ImageFont.truetype(FONT_MONO, 13)
+            self.font_b = ImageFont.truetype(FONT_MONO, 14)
         except OSError:
             self.font = ImageFont.load_default()
             self.font_b = self.font
         try:
-            self.font_name = ImageFont.truetype(FONT_CJK, 11)
+            self.font_name = ImageFont.truetype(FONT_CJK, 13)
         except OSError:
             self.font_name = self.font
         self.hosts = load_hosts()
@@ -597,7 +597,7 @@ class App:
         d = ImageDraw.Draw(img)
         # title bar
         label = "LOCAL" if pane.side == "local" else pane.host["name"]
-        d.rectangle([0, 0, W, 15], fill=(30, 34, 44))
+        d.rectangle([0, 0, W, 19], fill=(30, 34, 44))
         path = pane.path
         maxw = 190 if pane.free is not None else 250
         while path and d.textlength(label + " " + path,
@@ -605,24 +605,24 @@ class App:
             path = path[1:]
         if path != pane.path:
             path = "..." + path
-        d.text((4, 2), label + " " + path, font=self.font, fill=ACCENT)
+        d.text((4, 3), label + " " + path, font=self.font, fill=ACCENT)
         if pane.free is not None:
             s = "free " + human(pane.free)
-            d.text((W - 4 - d.textlength(s, font=self.font), 2), s,
+            d.text((W - 4 - d.textlength(s, font=self.font), 3), s,
                    font=self.font, fill=DIM)
         # listing
-        y = 20
+        y = 25
         if pane.error:
-            d.text((8, 30), pane.error, font=self.font_b, fill=ERRC)
+            d.text((8, 34), pane.error, font=self.font_b, fill=ERRC)
             if pane.side == "remote":
-                d.text((8, 48), "local side still works (Tab)",
+                d.text((8, 56), "local side still works (Tab)",
                        font=self.font, fill=DIM)
         elif not pane.entries:
-            d.text((8, 30), "(empty)", font=self.font, fill=DIM)
+            d.text((8, 34), "(empty)", font=self.font, fill=DIM)
         for i in range(pane.top, min(pane.top + ROWS, len(pane.entries))):
             e = pane.entries[i]
             if i == pane.cursor:
-                d.rectangle([0, y - 1, W, y + 11], fill=SEL)
+                d.rectangle([0, y - 1, W, y + 14], fill=SEL)
             name = e["name"] + ("/" if e["dir"] else "")
             name = self.trunc_to(d, name, self.font_name, 235)
             color = DIRC if e["dir"] else FG
@@ -631,24 +631,24 @@ class App:
                 s = human(e["size"])
                 d.text((W - 4 - d.textlength(s, font=self.font), y), s,
                        font=self.font, fill=DIM)
-            y += 13
+            y += 15
         if pane.trunc:
-            d.text((6, 152), "(first %d entries)" % MAX_ENTRIES,
+            d.text((6, 147), "(first %d entries)" % MAX_ENTRIES,
                    font=self.font, fill=DIM)
         # status line
-        d.line([(0, 155), (W, 155)], fill=DIM)
+        d.line([(0, 153), (W, 153)], fill=DIM)
         if self.message:
             s = self.trunc_to(d, self.message, self.font, W - 8)
-            d.text((4, 158), s, font=self.font,
+            d.text((4, 156), s, font=self.font,
                    fill=ERRC if self.msg_err else GOOD)
         elif self.clip:
             s = "clip %s: %s" % (self.clip["mode"], self.clip["name"])
             s = self.trunc_to(d, s, self.font, W - 8)
-            d.text((4, 158), s, font=self.font, fill=ACCENT)
+            d.text((4, 156), s, font=self.font, fill=ACCENT)
         else:
             pos = "%d/%d" % (pane.cursor + 1 if pane.entries else 0,
                              len(pane.entries))
-            d.text((4, 158), pos + "  Tab:side c:copy m:move p:paste i:help",
+            d.text((4, 156), pos + " Tab: c:copy m:move p:paste i:help",
                    font=self.font, fill=DIM)
         self.show(img)
 
@@ -665,16 +665,14 @@ class App:
             (" p paste     r rename", FG),
             (" n new folder  d delete", FG),
             (" i / F1 help   Esc / q quit", FG),
-            ("[rename/new folder]", (120, 220, 130)),
-            (" ASCII input only", FG),
-            ("[hosts]", (120, 220, 130)),
-            (" ~/.config/tetra-files/hosts.json", FG),
+            (" rename/new: ASCII only", FG),
+            (" hosts: see ~/.config/tetra-files", FG),
             ("Press any key", DIM),
         ]
-        y = 19
+        y = 21
         for text, color in lines:
             d.text((8, y), text, font=self.font, fill=color)
-            y += 11
+            y += 13
         self.show(img)
 
     def draw_confirm(self, text):
@@ -691,9 +689,9 @@ class App:
         img = Image.new("RGB", (W, H), BG)
         d = ImageDraw.Draw(img)
         d.text((8, 30), title, font=self.font_b, fill=ACCENT)
-        d.rectangle([8, 55, W - 8, 75], fill=(30, 34, 44), outline=DIM)
+        d.rectangle([8, 55, W - 8, 78], fill=(30, 34, 44), outline=DIM)
         s = self.trunc_to(d, text + "_", self.font_name, W - 24)
-        d.text((12, 59), s, font=self.font_name, fill=FG)
+        d.text((12, 61), s, font=self.font_name, fill=FG)
         d.text((8, 90), "Enter: OK   Esc: cancel", font=self.font, fill=DIM)
         d.text((8, 106), "(ASCII only)", font=self.font, fill=DIM)
         self.show(img)

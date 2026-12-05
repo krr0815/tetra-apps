@@ -222,22 +222,22 @@ def render(font, font_b, sizes, message):
     du = shutil.disk_usage("/")
     d.text((4, 2), "Cleaner", font=font_b, fill=ACCENT)
     d.text((110, 3), f"DISK free {human(du.free)}", font=font, fill=DIM)
-    d.line([(0, 17), (W, 17)], fill=DIM)
-    y = 24
+    d.line([(0, 20), (W, 20)], fill=DIM)
+    y = 27
     total = 0
     for name, size in sizes:
         total += size
         d.text((8, y), name, font=font, fill=FG)
         s = human(size)
         d.text((W - 8 - d.textlength(s, font=font), y), s, font=font, fill=FG)
-        y += 16
+        y += 17
     d.line([(0, y + 2), (W, y + 2)], fill=DIM)
     d.text((8, y + 7), "CLEANABLE", font=font, fill=FG)
     s = human(total)
     d.text((W - 8 - d.textlength(s, font=font), y + 7), s, font=font, fill=ACCENT)
     if message:
         d.text((8, 122), message, font=font, fill=GOOD)
-    d.text((4, 156), "Enter: clean  r: refresh  i: help  Esc: quit",
+    d.text((4, 152), "Enter: clean  r: refresh  i: help  Esc: quit",
            font=font, fill=DIM)
     return img
 
@@ -256,17 +256,17 @@ def draw_help(fb, font, font_b):
         (" logs by design.", FG),
         ("Press any key", DIM),
     ]
-    y = 24
+    y = 26
     for text, color in lines:
         d.text((8, y), text, font=font, fill=color)
-        y += 15
+        y += 16
     fb.show(img)
 
 
 def main():
     fb = FB()
-    font = ImageFont.truetype(FONT_PATH, 11)
-    font_b = ImageFont.truetype(FONT_PATH, 12)
+    font = ImageFont.truetype(FONT_PATH, 13)
+    font_b = ImageFont.truetype(FONT_PATH, 14)
     sizes = compute_sizes()
     message = ""
     try:
