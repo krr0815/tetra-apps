@@ -2,7 +2,7 @@
 """tetra-files: local + remote file manager for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.2.0
+Version: 1.3.0
 An original app written from scratch by Tetra; it is not based on
 any existing program. Local files are handled directly. Remote
 sides are read from ~/.config/tetra-files/hosts.json (a JSON list
@@ -10,9 +10,10 @@ of {"name", "type": "ssh", "host", "user", "path", "key"?}); each
 host is driven over ssh/scp with the device's own key, and
 same-host remote operations run on the host itself so the data
 never flows through this device. With no hosts configured, only
-the local side is offered.
+the local side is offered. Tab opens the side list; new hosts
+can be added from that list (key: a) and are saved to hosts.json.
 
-Keys: j/k move, h/l page, g top, Tab cycle sides, Enter open
+Keys: j/k move, h/l page, g top, Tab side list, Enter open
 (images open in Tetra Images), Backspace parent, c copy-mark,
 m move-mark, p paste, r rename, n new folder, d delete, i/F1 help,
 Esc/q quit.
@@ -135,6 +136,27 @@ def load_hosts():
                 "key": str(e["key"]) if e.get("key") else None,
             })
     return hosts
+
+
+def save_hosts(hosts):
+    """Write the host list back to CONFIG_PATH as a JSON list.
+    Only the fields load_hosts() understands are written; the
+    "key" field is omitted when it is the default key path."""
+    data = []
+    for h in hosts:
+        e = {"name": h["name"], "type": "ssh", "host": h["host"],
+             "user": h["user"], "path": h["path"]}
+        if h.get("key") and h["key"] != "~/.ssh/id_ed25519":
+            e["key"] = h["key"]
+        data.append(e)
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+        return True
+    except OSError:
+        return False
 
 
 def host_target(h):
@@ -658,7 +680,7 @@ class App:
         d.text((6, 3), "Files - Key Help", font=self.font_b, fill=ACCENT)
         lines = [
             (" j/k move    h/l page", FG),
-            (" g top       Tab switch side", FG),
+            (" g top       Tab side list", FG),
             (" Enter open  Bksp parent", FG),
             (" Enter on image: Tetra Images", FG),
             (" c copy-mark m move-mark", FG),
@@ -666,7 +688,7 @@ class App:
             (" n new folder  d delete", FG),
             (" i / F1 help   Esc / q quit", FG),
             (" rename/new: ASCII only", FG),
-            (" hosts: see ~/.config/tetra-files", FG),
+            (" side list: a add host", FG),
             ("Press any key", DIM),
         ]
         y = 21
@@ -726,6 +748,111 @@ class App:
             if ev in ("y", "Y"):
                 return True
             return False
+
+    def flash(self, text):
+        img = Image.new("RGB", (W, H), BG)
+        d = ImageDraw.Draw(img)
+        s = self.trunc_to(d, text, self.font, W - 20)
+        d.text((10, 74), s, font=self.font_b, fill=ACCENT)
+        self.show(img)
+        t = time.time()
+        while time.time() - t < 1.2:
+            if read_event(0.2) is not None:
+                break
+
+    # ---------------- side list / host settings ----------------
+
+    def draw_side_list(self, sel):
+        img = Image.new("RGB", (W, H), BG)
+        d = ImageDraw.Draw(img)
+        d.rectangle([0, 0, W, 19], fill=(30, 34, 44))
+        d.text((4, 3), "Select side", font=self.font, fill=ACCENT)
+        top = 0
+        if sel >= ROWS:
+            top = sel - ROWS + 1
+        y = 25
+        for i in range(top, min(top + ROWS, len(self.order))):
+            sname = self.order[i]
+            if sname == "local":
+                label, sub = "local", "this device"
+            else:
+                h = self.panes[sname].host
+                label = sname
+                sub = "%s@%s" % (h["user"], h["host"])
+            if i == sel:
+                d.rectangle([0, y - 1, W, y + 14], fill=SEL)
+            text = label + (" (now)" if sname == self.side else "")
+            text = self.trunc_to(d, text, self.font, 150)
+            d.text((6, y), text, font=self.font, fill=FG)
+            sub = self.trunc_to(d, sub, self.font, 150)
+            d.text((W - 4 - d.textlength(sub, font=self.font), y), sub,
+                   font=self.font, fill=DIM)
+            y += 15
+        d.line([(0, 153), (W, 153)], fill=DIM)
+        d.text((4, 156), "Enter: select  a: add  Esc: back",
+               font=self.font, fill=DIM)
+        self.show(img)
+
+    def select_side(self):
+        sel = self.order.index(self.side)
+        while True:
+            self.draw_side_list(sel)
+            ev = read_event(0.3)
+            if ev is None:
+                continue
+            if ev in ("ESC", "q"):
+                return
+            if ev in ("j", "DOWN"):
+                sel = min(sel + 1, len(self.order) - 1)
+            elif ev in ("k", "UP"):
+                sel = max(sel - 1, 0)
+            elif ev == "a":
+                if self.add_host():
+                    sel = len(self.order) - 1
+            elif ev == "ENTER":
+                target = self.order[sel]
+                if target != self.side:
+                    self.side = target
+                    pane = self.panes[self.side]
+                    if not pane.loaded:
+                        pane.refresh(self.busy)
+                return
+
+    def add_host(self):
+        name = self.line_editor("New host 1/5: name", "")
+        if name is None:
+            return False
+        name = name.strip()
+        if not name or name == "local" or name in self.panes:
+            self.flash("bad or duplicate name")
+            return False
+        host = self.line_editor("New host 2/5: host/IP", "")
+        if host is None:
+            return False
+        user = self.line_editor("New host 3/5: user", "")
+        if user is None:
+            return False
+        path = self.line_editor("New host 4/5: start path", "/")
+        if path is None:
+            return False
+        key = self.line_editor("New host 5/5: key path",
+                               "~/.ssh/id_ed25519")
+        if key is None:
+            return False
+        key = key.strip()
+        h = {"name": name, "type": "ssh", "host": host.strip(),
+             "user": user.strip(), "path": path.strip() or "/",
+             "key": key if key and key != "~/.ssh/id_ed25519" else None}
+        if not save_hosts(self.hosts + [h]):
+            self.flash("could not save hosts.json")
+            return False
+        self.hosts = self.hosts + [h]
+        p = Pane("remote", h["path"])
+        p.host = h
+        self.panes[h["name"]] = p
+        self.order.append(h["name"])
+        self.flash("added: " + name)
+        return True
 
     # ---------------- operations ----------------
 
@@ -957,11 +1084,7 @@ class App:
                 self.draw()
                 continue
             if ev == "TAB":
-                i = self.order.index(self.side)
-                self.side = self.order[(i + 1) % len(self.order)]
-                pane = self.panes[self.side]
-                if not pane.loaded:
-                    pane.refresh(self.busy)
+                self.select_side()
                 self.draw()
                 continue
             if ev in ("j", "DOWN"):
