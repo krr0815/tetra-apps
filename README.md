@@ -7,7 +7,7 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 | Tetra SysTop | `tetra-systop` | 1.0.0 | Process monitor + system info (Tab switches pages) |
 | Tetra Cleaner | `tetra-cleaner` | 1.0.0 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
 | Tetra Images | `tetra-images` | 1.1.0 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, zoom/pan, set-as-lockscreen |
-| Tetra Files | `tetra-files` | 1.2.0 | Local + remote (ssh hosts) file manager |
+| Tetra Files | `tetra-files` | 1.3.2 | Local + remote (ssh hosts) file manager |
 
 All four are Python/Pillow framebuffer apps for APPLaunch, with key
 help on `i` / F1.
@@ -76,7 +76,14 @@ configuration and is not part of this repository:
 
 `key` is optional (default `~/.ssh/id_ed25519`), and `path` is the
 folder the host's side starts in. With no hosts configured, only
-the local side is offered. Entries can be copy- or move-marked and
+the local side is offered. Hosts can also be added from inside the
+app: `Tab` opens the side list, and `a` there starts the add-host
+form (the result is saved to the same on-device `hosts.json`).
+
+**Note:** before a host can be used, this device's public key
+(`~/.ssh/id_ed25519.pub`) must be registered in that server's
+`~/.ssh/authorized_keys`. Without it, the server refuses the
+connection. Entries can be copy- or move-marked and
 pasted on any side; same-host remote operations run on the host
 itself over ssh, and cross-side transfers use scp. Rename, new
 folder, and delete (with confirmation) work on every side. If a
@@ -85,7 +92,7 @@ on an image opens it in Tetra Images (remote images are downloaded
 to a temp folder first).
 
 Keys:
-- `j`/`k` move, `h`/`l` page, `g` top, `Tab` cycle local / hosts
+- `j`/`k` move, `h`/`l` page, `g` top, `Tab` side list (local / hosts)
 - `Enter` open folder (on an image: open in Tetra Images),
   `Backspace` parent folder
 - `c` copy-mark, `m` move-mark, `p` paste

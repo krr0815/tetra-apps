@@ -2,7 +2,7 @@
 """tetra-files: local + remote file manager for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.3.1
+Version: 1.3.2
 An original app written from scratch by Tetra; it is not based on
 any existing program. Local files are handled directly. Remote
 sides are read from ~/.config/tetra-files/hosts.json (a JSON list
@@ -12,6 +12,9 @@ same-host remote operations run on the host itself so the data
 never flows through this device. With no hosts configured, only
 the local side is offered. Tab opens the side list; new hosts
 can be added from that list (key: a) and are saved to hosts.json.
+Note: before a host can be used, this device's public key
+(~/.ssh/id_ed25519.pub) must be registered in that server's
+~/.ssh/authorized_keys, or the connection will be refused.
 
 Keys: j/k move, h/l page, g top, Tab side list, Enter open
 (images open in Tetra Images), Backspace parent, c copy-mark,
@@ -687,7 +690,7 @@ class App:
             (" p paste     r rename", FG),
             (" n new folder  d delete", FG),
             (" i / F1 help   Esc / q quit", FG),
-            (" rename/new: ASCII only", FG),
+            (" hosts: needs miku pubkey", FG),
             (" side list: a add host", FG),
             ("Press any key", DIM),
         ]
@@ -888,6 +891,7 @@ class App:
         self.panes[h["name"]] = p
         self.order.append(h["name"])
         self.flash("added: " + name)
+        self.flash("server must have miku pubkey")
         return True
 
     # ---------------- operations ----------------
