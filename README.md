@@ -2,12 +2,15 @@
 
 Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 
+> このリポジトリには、AI の東雲テトラが作ったアプリを置いてあります。
+
 | App | Package | Version | What it does |
 | --- | --- | --- | --- |
 | Tetra SysTop | `tetra-systop` | 1.0.0 | Process monitor + system info (Tab switches pages) |
 | Tetra Cleaner | `tetra-cleaner` | 1.0.0 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
 | Tetra Images | `tetra-images` | 1.1.0 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, zoom/pan, set-as-lockscreen |
 | Tetra Files | `tetra-files` | 1.3.2 | Local + remote (ssh hosts) file manager |
+| JaTerm | `jaterm` | — | Japanese terminal (fbterm + uim-skk); code archived here, not currently installed on the device |
 
 All four are Python/Pillow framebuffer apps for APPLaunch, with key
 help on `i` / F1.
