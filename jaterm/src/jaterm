@@ -1,0 +1,42 @@
+#!/bin/bash
+# JaTerm launcher wrapper (user: krr)
+# 起動時のバックライト輝度を覚えておく（終了時に復元する）
+BRIGHT=$(cat /sys/class/backlight/backlight/brightness 2>/dev/null)
+
+# ランチャーのステータスバー上書きを一時停止
+sudo killall -STOP M5CardputerZero-APPLaunch 2>/dev/null
+
+# キーリピート有効化ブリッジをバックグラウンドで開始
+sudo /usr/local/bin/cardputer-keyrepeat.py &
+BRIDGE_PID=$!
+sleep 0.3
+
+# M5Stack CardputerZero 専用のコンソールキーマップを適用
+sudo loadkeys /usr/share/keymaps/tca8418_keypad_m5stack_keymap.map 2>/dev/null
+
+# 空きVTで一般ユーザー(krr)として JaTerm 本体（壁紙+fbterm+uim-skk）を起動
+sudo openvt -s -w -- su - krr -c "/usr/local/bin/jaterm-inner"
+
+# fbterm が復元した壁紙の残像を消す（ランチャーが再描画しない上下の帯対策）
+sudo dd if=/dev/zero of=/dev/fb0 bs=108800 count=1 2>/dev/null
+
+# JaTerm 終了後、ブリッジを停止して物理キーボードを解放
+sudo kill $BRIDGE_PID 2>/dev/null
+wait $BRIDGE_PID 2>/dev/null
+
+# 元の画面(tty1)に戻してランチャーを再開
+sudo chvt 1
+sudo killall -CONT M5CardputerZero-APPLaunch 2>/dev/null
+
+# 復帰対策: バックライトを起動前の輝度に戻し、無操作扱いを解くために
+# 無害なキー（Shift）を1回だけ仮想入力する
+if [ "${BRIGHT:-0}" -gt 0 ] 2>/dev/null; then
+    echo "$BRIGHT" | sudo tee /sys/class/backlight/backlight/brightness > /dev/null 2>&1
+fi
+sudo python3 -c "
+from evdev import UInput, ecodes
+ui = UInput({ecodes.EV_KEY: [ecodes.KEY_LEFTSHIFT]}, name='jaterm-wake')
+ui.write(ecodes.EV_KEY, ecodes.KEY_LEFTSHIFT, 1); ui.syn()
+ui.write(ecodes.EV_KEY, ecodes.KEY_LEFTSHIFT, 0); ui.syn()
+ui.close()
+" 2>/dev/null || true

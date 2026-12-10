@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=JaTerm
+TryExec=/usr/local/bin/jaterm
+Exec=/usr/local/bin/jaterm
+Terminal=true
+Icon=share/images/tetra-jaterm.png
+Type=Application

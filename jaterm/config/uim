@@ -1,0 +1,5 @@
+(define default-im-name 'skk)
+(define skk-dic-file-name "/usr/share/skk/SKK-JISYO.L")
+(define-key skk-on-key? '("<Control> " "<Control>j"))
+(define-key skk-latin-key? '("<Control> " "<Control>j" "l"))
+(define-key skk-cancel-key? '("<Control>g" "escape"))

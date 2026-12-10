@@ -1,0 +1,8 @@
+#!/bin/bash
+# JaTerm inner: runs on the VT as krr — wallpaper to fb, then fbterm with background
+echo -ne "\e[?25l"
+dd if=/usr/local/share/jaterm/wallpaper-bg.rgb565 of=/dev/fb0 bs=108800 count=1 2>/dev/null
+export FBTERM_BACKGROUND_IMAGE=1
+export LANG=ja_JP.UTF-8
+export LC_ALL=ja_JP.UTF-8
+exec /usr/bin/fbterm -- /usr/bin/uim-fep -u skk
