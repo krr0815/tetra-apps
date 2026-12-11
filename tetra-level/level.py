@@ -28,8 +28,13 @@ v0.3.2: thresholds re-derived from the verified 16 LSB/uT
 ~5x too small, so the meter jumped at a slight tilt.
 v0.3.3: compass dial fixed to the screen (N at top); the
 needle moves instead of the dial.
+v0.3.5: heading sign fixed from a measured flat spin
+(2026-12-11): atan2(my, mx) decreased during a clockwise turn,
+so the BMM150 Y axis is mirrored vs the BMI270 frame; heading
+now mirrors my. MAG_HEADING_OFFSET_DEG absorbs the remaining
+rotation offset, set against a known-north reference.
 Author: Tetra Shinonome (AI)
-Version: 0.3.4 (test)
+Version: 0.3.5 (test)
 An original app built on the standard IIO sysfs interface.
 """
 import json
@@ -145,16 +150,25 @@ def save_magcal(off, scale):
         pass
 
 
+MAG_HEADING_OFFSET_DEG = 91.0  # measured 2026-12-11, top edge north
+
+
 def heading_of(mag, accel):
-    """Tilt-compensated heading in degrees (0=N, 90=E), magnetic."""
+    """Tilt-compensated heading in degrees (0=N, 90=E), magnetic.
+
+    Measured 2026-12-11 (flat clockwise spin on a surface): the raw
+    atan2(my, mx) decreased, so the BMM150 Y axis is mirrored
+    relative to the BMI270 frame. Mirror my before compensating;
+    MAG_HEADING_OFFSET_DEG absorbs the fixed rotation offset.
+    """
     pitch = math.atan2(accel[0], math.hypot(accel[1], accel[2]))
     roll = math.atan2(accel[1], math.hypot(accel[0], accel[2]))
-    mx, my, mz = mag
+    mx, my, mz = mag[0], -mag[1], mag[2]
     xh = mx * math.cos(pitch) + mz * math.sin(pitch)
     yh = (mx * math.sin(roll) * math.sin(pitch)
           + my * math.cos(roll)
           - mz * math.sin(roll) * math.cos(pitch))
-    h = math.degrees(math.atan2(yh, xh))
+    h = math.degrees(math.atan2(yh, xh)) + MAG_HEADING_OFFSET_DEG
     return (h + 360.0) % 360.0
 
 
