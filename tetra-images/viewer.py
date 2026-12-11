@@ -261,6 +261,13 @@ def read_key():
         evdev.ecodes.KEY_I: "?", evdev.ecodes.KEY_F1: "?",
         evdev.ecodes.KEY_F: "f",
     }
+    # esc-active-check: ESC may already be held from app startup
+    if _esc["since"] is None:
+        try:
+            if evdev.ecodes.KEY_ESC in dev.active_keys():
+                _esc["since"] = time.monotonic()
+        except Exception:
+            pass
     deadline = time.monotonic() + 0.2
     while True:
         remain = deadline - time.monotonic()

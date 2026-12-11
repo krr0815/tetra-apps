@@ -169,6 +169,13 @@ def read_key(timeout=0.1):
         evdev.ecodes.KEY_KPENTER: "\r",
         evdev.ecodes.KEY_F1: "?",
     }
+    # esc-active-check: ESC may already be held from app startup
+    if _esc["since"] is None:
+        try:
+            if evdev.ecodes.KEY_ESC in dev.active_keys():
+                _esc["since"] = time.monotonic()
+        except Exception:
+            pass
     deadline = time.monotonic() + timeout
     while True:
         remain = deadline - time.monotonic()

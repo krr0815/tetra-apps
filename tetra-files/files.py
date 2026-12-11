@@ -355,6 +355,13 @@ def read_event(timeout=0.25):
         time.sleep(timeout)
         return None
     ec = evdev.ecodes
+    # esc-active-check: ESC may already be held from app startup
+    if _esc["since"] is None:
+        try:
+            if evdev.ecodes.KEY_ESC in dev.active_keys():
+                _esc["since"] = time.monotonic()
+        except Exception:
+            pass
     deadline = time.monotonic() + timeout
     while True:
         remain = deadline - time.monotonic()
