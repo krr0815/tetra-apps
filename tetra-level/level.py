@@ -34,7 +34,7 @@ so the BMM150 Y axis is mirrored vs the BMI270 frame; heading
 now mirrors my. MAG_HEADING_OFFSET_DEG absorbs the remaining
 rotation offset, set against a known-north reference.
 Author: Tetra Shinonome (AI)
-Version: 0.3.7 (test)
+Version: 0.3.8 (test)
 An original app built on the standard IIO sysfs interface.
 """
 import json
@@ -196,14 +196,13 @@ class FB:
             out[3::4] = raw[3::4]
             data = bytes(out)
         elif self.bpp == 16:
-            arr = img.convert("RGB").load()
-            px = bytearray()
-            for y in range(self.vh):
-                for x in range(self.vw):
-                    r, g, b = arr[x, y]
-                    v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
-                    px += struct.pack("<H", v)
-            data = bytes(px)
+            # numpy RGB565 conversion: the pure-Python pixel loop took
+            # ~245 ms per frame on device and starved key handling
+            import numpy as np
+            arr = np.asarray(img.convert("RGB"), dtype=np.uint16)
+            v = ((arr[:, :, 0] >> 3) << 11) | ((arr[:, :, 1] >> 2) << 5) \
+                | (arr[:, :, 2] >> 3)
+            data = v.astype("<u2").tobytes()
         else:
             data = img.convert("RGB").tobytes()
         os.lseek(self.fd, 0, os.SEEK_SET)
