@@ -432,7 +432,7 @@ def render_compass(font, font_b, font_s, heading, calibrated, message):
         d.text((152, 40), "no sensor", font=font_b, fill=WARN)
     if message:
         d.text((152, 132), message, font=font_s, fill=WARN)
-    d.text((4, 154), "c:calibrate Tab:level HoldESC:quit",
+    d.text((4, 154), "c:calibrate n:north Tab:level HoldESC:quit",
            font=font_s, fill=DIM)
     return img
 
