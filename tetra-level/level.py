@@ -34,7 +34,7 @@ so the BMM150 Y axis is mirrored vs the BMI270 frame; heading
 now mirrors my. MAG_HEADING_OFFSET_DEG absorbs the remaining
 rotation offset, set against a known-north reference.
 Author: Tetra Shinonome (AI)
-Version: 0.3.9 (test)
+Version: 0.3.10 (test)
 An original app built on the standard IIO sysfs interface.
 """
 import json
@@ -514,11 +514,14 @@ def main():
     message = ""
     msg_until = 0.0
     last_render = 0.0
+    last_sensor = 0.0
+    pitch_raw = roll_raw = 0.0
+    mag = None
     # calibration state
     cal = None  # dict with mins, maxs, start, last_extreme
     try:
         while True:
-            k = read_key(0.01)
+            k = read_key(0.05)
             if cal is not None:
                 if k == "\x1b":
                     cal = None
@@ -534,35 +537,45 @@ def main():
                 while not read_key(0.2):
                     pass
                 last_render = 0.0
+    last_sensor = 0.0
+    pitch_raw = roll_raw = 0.0
+    mag = None
                 continue
             if k == "\t":
                 page = "compass" if page == "level" else "level"
                 last_render = 0.0
+    last_sensor = 0.0
+    pitch_raw = roll_raw = 0.0
+    mag = None
 
-            try:
-                v = read_accel_g()
-            except OSError:
-                time.sleep(0.05)
-                continue
-            if filt is None:
-                filt = list(v)
-            else:
-                a = 0.35
-                filt = [filt[i] + a * (v[i] - filt[i]) for i in range(3)]
-            pitch_raw, roll_raw = angles_of(filt)
-
-            mag = None
-            if MAG_OK:
+            now_s = time.monotonic()
+            if now_s - last_sensor > 0.05:
+                last_sensor = now_s
                 try:
-                    mag = read_mag_raw()
+                    v = read_accel_g()
                 except OSError:
-                    mag = None
-            if mag is not None:
-                if mag_filt is None:
-                    mag_filt = list(mag)
-                else:
-                    mag_filt = [mag_filt[i] + 0.3 * (mag[i] - mag_filt[i])
+                    v = None
+                if v is not None:
+                    if filt is None:
+                        filt = list(v)
+                    else:
+                        a = 0.35
+                        filt = [filt[i] + a * (v[i] - filt[i])
                                 for i in range(3)]
+                    pitch_raw, roll_raw = angles_of(filt)
+                mag = None
+                if MAG_OK:
+                    try:
+                        mag = read_mag_raw()
+                    except OSError:
+                        mag = None
+                if mag is not None:
+                    if mag_filt is None:
+                        mag_filt = list(mag)
+                    else:
+                        mag_filt = [mag_filt[i]
+                                    + 0.3 * (mag[i] - mag_filt[i])
+                                    for i in range(3)]
 
             # --- calibration sampling ---
             if cal is not None and mag is not None:
@@ -678,7 +691,6 @@ def main():
                                            mag_off is not None,
                                            message if now < msg_until else ""))
                 last_render = now
-            time.sleep(0.01)
     except EscExit:
         pass
     finally:
