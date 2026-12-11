@@ -6,14 +6,21 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 
 | App | Package | Version | What it does |
 | --- | --- | --- | --- |
-| Tetra SysTop | `tetra-systop` | 1.0.0 | Process monitor + system info (Tab switches pages) |
-| Tetra Cleaner | `tetra-cleaner` | 1.0.0 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
-| Tetra Images | `tetra-images` | 1.1.0 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, zoom/pan, set-as-lockscreen |
-| Tetra Files | `tetra-files` | 1.3.2 | Local + remote (ssh hosts) file manager |
+| Tetra SysTop | `tetra-systop` | 1.0.2 | Process monitor + system info (Tab switches pages) |
+| Tetra Cleaner | `tetra-cleaner` | 1.0.2 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
+| Tetra Images | `tetra-images` | 1.2.3 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, folder picker, zoom/pan, set-as-lockscreen |
+| Tetra Files | `tetra-files` | 1.3.3 | Local + remote (ssh hosts) file manager |
+| Tetra Level | `tetra-level` | 0.3.4 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
+| Tetra Presence | `tetra-presence` | 1.1.2 | Motion-sensor presence toy: pickup/shake/tap events, voice, photo |
 | JaTerm | `jaterm` | — | Japanese terminal (fbterm + uim-skk); code archived here, not currently installed on the device |
 
-All four are Python/Pillow framebuffer apps for APPLaunch, with key
-help on `i` / F1.
+All six are Python/Pillow framebuffer apps for APPLaunch (they also
+run under the Harbour shell), with key help on `i` / F1. Common exit:
+hold `Esc` — a "Hold ESC to Exit" dialog with a progress bar appears
+after 0.5 s and the app exits at 2.4 s (Harbour force-kills external
+apps at 2.5 s of Esc hold, so the timing fits inside that). `q` also
+quits instantly where listed. Short `Esc` presses keep their in-app
+meaning (back / cancel).
 
 ## Apps
 
@@ -28,7 +35,7 @@ Keys:
 - Page 1: `j`/`k` scroll, `h`/`l` page scroll, `g` top, `s` toggle
   CPU/MEM sort
 - Page 2: `j`/`k` scroll
-- `Tab` switch page, `i` / F1 help, `Esc` / `q` quit
+- `Tab` switch page, `i` / F1 help, hold `Esc` / `q` quit
 
 ### Tetra Cleaner (`tetra-cleaner`)
 
@@ -38,18 +45,24 @@ plus free disk space, and cleans them all at once. The journal is
 vacuumed to 16 MB (the newest logs are kept, by design).
 
 Keys: `Enter` clean all, `r` refresh sizes, `i` / F1 help,
-`Esc` / `q` quit
+hold `Esc` / `q` quit
 
 ### Tetra Images (`tetra-images`)
 
 Image viewer. Opens with a 3x2 thumbnail grid; the full view supports
 zoom and pan, and the currently displayed view (zoom/pan included)
-can be set as the launcher's lockscreen wallpaper. It can also be
-started directly on one image — `viewer.py <dir> [start_name]` —
-which is how Tetra Files opens images in it.
+can be set as the launcher's lockscreen wallpaper. The folder being
+browsed can be changed in-app with `f` (directory picker; the choice
+is saved to `~/.config/tetra-images/config.json` and reused on the
+next start, defaulting to `~/Pictures`). JPEG/PNG/BMP/GIF/WebP are
+shown, and Japanese filenames render correctly (Noto Sans CJK). It
+can also be started directly on one image —
+`viewer.py [dir] [start_name]` — which is how Tetra Files opens
+images in it.
 
 Keys:
-- Grid: `hjkl` / arrows move, `Enter` open, `Esc` quit
+- Grid: `hjkl` / arrows move, `Enter` open, `f` change folder,
+  hold `Esc` quit
 - Full view: `+` / `-` zoom, `0` reset zoom, `hjkl` pan (or
   previous/next image when not zoomed), `s` set current view as
   lockscreen, `d` restore the factory lockscreen, `Esc` / `Enter`
@@ -100,14 +113,41 @@ Keys:
   `Backspace` parent folder
 - `c` copy-mark, `m` move-mark, `p` paste
 - `r` rename, `n` new folder, `d` delete (asks first)
-- `i` / F1 help, `Esc` / `q` quit
+- `i` / F1 help, hold `Esc` / `q` quit
 - Rename / new-folder name input is ASCII only
+
+### Tetra Level (`tetra-level`)
+
+Bubble level plus electronic compass, using the built-in BMI270
+accelerometer and BMM150 magnetometer. The level page shows a bubble
+vial with pitch/roll degrees; `Enter` zero-sets at the current
+posture and `w`/`s`/`a`/`d` trim the offsets by 0.1 degrees (saved).
+`Tab` switches to the compass page: dial fixed with N at the top, a
+needle pointing to magnetic north, tilt-compensated. `c` starts
+calibration — tumble the device and it auto-finishes when the axis
+ranges saturate; the correction is saved for next time.
+
+Keys: `Tab` switch page, `Enter` zero set, `w`/`s`/`a`/`d` trim,
+`r` clear offsets, `c` calibrate (compass page), `i` / F1 help,
+hold `Esc` / `q` quit. Short `Esc` cancels calibration.
+
+### Tetra Presence (`tetra-presence`)
+
+A presence toy that only runs while the app is open. It watches the
+BMI270 motion sensor and reacts to pickup, shake, tap, tilt, and
+put-down with a face on screen; events are logged for Tetra (the AI)
+to react to in chat. Double-tap makes Tetra speak a greeting through
+the speaker; triple-tap takes a photo with the built-in camera.
+
+Keys: `i` / F1 help, hold `Esc` / `q` quit.
 
 ## Notes
 
 - `tetra-images` is based on Demo_ImageViewer from
   CardputerZero/AppBuilder (MIT License) — see `tetra-images/NOTICE`.
-- Icons are not stored in this repository (they live on the device).
+- The original Tetra face icons are archived under `icons/` (base64,
+  since this repo is text-only); the device currently uses simple
+  faceless pictogram icons to match the Harbour shell.
 
 ## Tested on
 
@@ -115,9 +155,10 @@ Keys:
   — the only device these apps have been tested on so far.
 
 Requirements: a 320x170 framebuffer (`/dev/fb0`), Python 3 with
-Pillow; python3-evdev for Tetra SysTop / Tetra Images / Tetra Files;
-passwordless sudo for Tetra Cleaner and for Tetra Images' lockscreen
-feature. Tetra Files' remote sides need ssh/scp, a device key
+Pillow and python3-evdev; passwordless sudo for Tetra Cleaner and
+for Tetra Images' lockscreen feature. Tetra Level needs the BMI270 /
+BMM150 IIO devices; Tetra Presence needs the BMI270, the camera
+(`rpicam-still`), and the speaker. Tetra Files' remote sides need ssh/scp, a device key
 authorized on each configured host, and a hosts file at
 `~/.config/tetra-files/hosts.json` (see the Tetra Files section).
 
