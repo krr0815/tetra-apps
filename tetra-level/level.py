@@ -213,7 +213,7 @@ class FB:
 _kb = {"dev": None}
 
 ESC_SHOW_SEC = 0.5
-ESC_HOLD_SEC = 1.9  # bar fills 0.5s->2.4s; Harbour SIGKILLs at 2.5s
+ESC_HOLD_SEC = 0.9  # bar fills 0.5s->1.4s (official launcher repaints over dialog)
 _esc = {"since": None, "cb": None, "base": None}
 
 # Harbour sends SIGINT at 1s ESC hold (SIGKILL at 2.5s) to external apps.
@@ -320,7 +320,7 @@ def read_key(timeout=0.01):
         remain = deadline - time.monotonic()
         if remain <= 0 and _esc["since"] is None:
             return ""
-        wait = 0.05 if _esc["since"] is not None else max(0.0, min(remain, 0.05))
+        wait = 0.02 if _esc["since"] is not None else max(0.0, min(remain, 0.05))
         r, _, _ = select.select([dev.fd], [], [], wait)
         if r:
             try:
@@ -328,7 +328,7 @@ def read_key(timeout=0.01):
                     if ev.type != evdev.ecodes.EV_KEY:
                         continue
                     if ev.code == evdev.ecodes.KEY_ESC:
-                        if ev.value == 1:
+                        if ev.value == 1 and _esc["since"] is None:
                             _esc["since"] = time.monotonic()
                         elif ev.value == 0 and _esc["since"] is not None:
                             _esc["since"] = None

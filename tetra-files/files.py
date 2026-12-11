@@ -268,7 +268,7 @@ def _open_kbd():
 
 
 ESC_SHOW_SEC = 0.5
-ESC_HOLD_SEC = 1.9  # bar fills 0.5s->2.4s; Harbour SIGKILLs at 2.5s
+ESC_HOLD_SEC = 0.9  # bar fills 0.5s->1.4s (official launcher repaints over dialog)
 _esc = {"since": None, "cb": None, "base": None}
 
 # Harbour sends SIGINT at 1s ESC hold (SIGKILL at 2.5s) to external apps.
@@ -360,7 +360,7 @@ def read_event(timeout=0.25):
         remain = deadline - time.monotonic()
         if remain <= 0 and _esc["since"] is None:
             return None
-        wait = 0.05 if _esc["since"] is not None else max(0.0, min(remain, 0.05))
+        wait = 0.02 if _esc["since"] is not None else max(0.0, min(remain, 0.05))
         dr, _, _ = select.select([dev.fd], [], [], wait)
         if dr:
             try:
@@ -377,7 +377,7 @@ def read_event(timeout=0.25):
                         _kbd["shift_r"] = ev.value in (1, 2)
                     continue
                 if ev.code == ec.KEY_ESC:
-                    if ev.value == 1:
+                    if ev.value == 1 and _esc["since"] is None:
                         _esc["since"] = time.monotonic()
                     elif ev.value == 0 and _esc["since"] is not None:
                         _esc["since"] = None

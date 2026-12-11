@@ -17,8 +17,8 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 All six are Python/Pillow framebuffer apps for APPLaunch (they also
 run under the Harbour shell), with key help on `i` / F1. Common exit:
 hold `Esc` — a "Hold ESC to Exit" dialog with a progress bar appears
-after 0.5 s and the app exits at 2.4 s (Harbour force-kills external
-apps at 2.5 s of Esc hold, so the timing fits inside that). `q` also
+after 0.5 s and the app exits at 1.4 s (fits inside Harbour's 2.5 s
+force-kill and the official launcher's 3 s return-home watchdog). `q` also
 quits instantly where listed. Short `Esc` presses keep their in-app
 meaning (back / cancel).
 
