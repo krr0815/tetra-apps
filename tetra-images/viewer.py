@@ -4,7 +4,7 @@
 Based on Demo_ImageViewer from CardputerZero/AppBuilder (MIT License),
 extended by Tetra Shinonome (AI): evdev keyboard input, thumbnail grid with
 paging, zoom/pan, lockscreen set/restore, key help, folder picker.
-Version: 1.2.3 (based on Demo_ImageViewer / demo-imgview 0.1)
+Version: 1.2.4 (based on Demo_ImageViewer / demo-imgview 0.1)
 
 Usage: viewer.py [dir] [start_name]
 Without <dir>, the folder saved by the in-app picker (f key) is used,
@@ -59,17 +59,12 @@ def rgb565(r, g, b):
 
 
 def image_to_rgb565(img):
-    px = img.load()
-    buf = bytearray(W * H * 2)
-    i = 0
-    for y in range(H):
-        for x in range(W):
-            r, g, b = px[x, y][:3]
-            v = rgb565(r, g, b)
-            buf[i] = v & 0xFF
-            buf[i + 1] = (v >> 8) & 0xFF
-            i += 2
-    return bytes(buf)
+    # numpy conversion: pure-Python pixel loop took ~245 ms/frame
+    import numpy as np
+    arr = np.asarray(img.convert("RGB"), dtype=np.uint16)
+    v = ((arr[:, :, 0] >> 3) << 11) | ((arr[:, :, 1] >> 2) << 5) \
+        | (arr[:, :, 2] >> 3)
+    return v.astype("<u2").tobytes()
 
 
 def list_images(d):

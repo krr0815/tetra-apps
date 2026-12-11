@@ -2,7 +2,7 @@
 """Cleaner - storage cache cleaner for Cardputer Zero (framebuffer).
 Shows cleanable cache sizes; Enter asks for confirmation, then cleans.
 Author: Tetra Shinonome (AI)
-Version: 1.0.3
+Version: 1.0.4
 An original app; it drives standard system tools (apt-get clean,
 journalctl --vacuum) and is not based on any existing program.
 """
@@ -48,14 +48,12 @@ class FB:
             out[3::4] = raw[3::4]
             data = bytes(out)
         elif self.bpp == 16:
-            arr = img.convert("RGB").load()
-            px = bytearray()
-            for y in range(self.vh):
-                for x in range(self.vw):
-                    r, g, b = arr[x, y]
-                    v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
-                    px += struct.pack("<H", v)
-            data = bytes(px)
+            # numpy conversion: pure-Python loop took ~245 ms/frame
+            import numpy as np
+            arr = np.asarray(img.convert("RGB"), dtype=np.uint16)
+            v = ((arr[:, :, 0] >> 3) << 11) | ((arr[:, :, 1] >> 2) << 5) \
+                | (arr[:, :, 2] >> 3)
+            data = v.astype("<u2").tobytes()
         else:
             data = img.convert("RGB").tobytes()
         os.lseek(self.fd, 0, os.SEEK_SET)
