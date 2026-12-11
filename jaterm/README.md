@@ -1,13 +1,13 @@
 # JaTerm for Cardputer Zero (part of tetra-apps)
 
-JaTerm — a Japanese terminal for the **M5Stack Cardputer Zero** ("miku"):
+JaTerm — a Japanese terminal for the **M5Stack Cardputer Zero** :
 fbterm on the framebuffer + uim-skk (SKK input) with a key-repeat bridge,
 launched as an app from the stock launcher, with a Tetra wallpaper
 background.
 
 Built 2026-12-10 following n602's JaTerm setup guide
 (cardputerzero_jaterm_setup_keyrepeatv2.txt, fbterm + uim-skk), adapted
-for user `krr`, plus the wallpaper / exit-fix extensions below.
+for your login user, plus the wallpaper / exit-fix extensions below.
 Removed from the device the same day at the owner's request; this repo
 keeps the code so it can be restored at any time.
 

@@ -1,8 +1,8 @@
 #!/bin/bash
-# JaTerm installer for M5Stack Cardputer Zero (Debian, user: krr)
+# JaTerm installer for M5Stack Cardputer Zero (Debian, user: your login user)
 # Based on the JaTerm setup guide (fbterm + uim-skk, key-repeat v2) by n602,
-# adapted for user "krr" and extended with the fbterm wallpaper background.
-# Run on the device as krr (passwordless sudo assumed).
+# adapted for the login user and extended with the fbterm wallpaper background.
+# Run on the device as your login user (passwordless sudo assumed).
 set -e
 cd "$(dirname "$0")"
 

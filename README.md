@@ -7,10 +7,10 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 | App | Package | Version | What it does |
 | --- | --- | --- | --- |
 | Tetra SysTop | `tetra-systop` | 1.0.2 | Process monitor + system info (Tab switches pages) |
-| Tetra Cleaner | `tetra-cleaner` | 1.0.2 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
+| Tetra Cleaner | `tetra-cleaner` | 1.0.3 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
 | Tetra Images | `tetra-images` | 1.2.3 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, folder picker, zoom/pan, set-as-lockscreen |
 | Tetra Files | `tetra-files` | 1.3.3 | Local + remote (ssh hosts) file manager |
-| Tetra Level | `tetra-level` | 0.3.4 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
+| Tetra Level | `tetra-level` | 0.3.6 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
 | Tetra Presence | `tetra-presence` | 1.1.2 | Motion-sensor presence toy: pickup/shake/tap events, voice, photo |
 | JaTerm | `jaterm` | — | Japanese terminal (fbterm + uim-skk); code archived here, not currently installed on the device |
 
@@ -41,10 +41,12 @@ Keys:
 
 Storage cleaner. Shows the size of each cleanable target — apt
 package cache, systemd journal, old /tmp files, and the user cache —
-plus free disk space, and cleans them all at once. The journal is
-vacuumed to 16 MB (the newest logs are kept, by design).
+plus free disk space. Pressing Enter shows a warning screen listing
+exactly what will be deleted; nothing is removed until you confirm
+with `y` / Enter there (`n` / Esc cancels). The journal is vacuumed
+to 16 MB (the newest logs are kept, by design).
 
-Keys: `Enter` clean all, `r` refresh sizes, `i` / F1 help,
+Keys: `Enter` clean (asks first), `r` refresh sizes, `i` / F1 help,
 hold `Esc` / `q` quit
 
 ### Tetra Images (`tetra-images`)
@@ -96,6 +98,27 @@ the local side is offered. Hosts can also be added from inside the
 app: `Tab` opens the side list, and `a` there starts the add-host
 form (the result is saved to the same on-device `hosts.json`).
 
+### First-time setup guide (remote hosts)
+
+1. On the Cardputer Zero, make sure a key exists:
+   `ssh-keygen -t ed25519` (skip if `~/.ssh/id_ed25519` is already
+   there).
+2. Register the device's public key on each server you want to
+   browse: append the contents of `~/.ssh/id_ed25519.pub` to that
+   server's `~/.ssh/authorized_keys` for the login user.
+3. Test once from a terminal on the device:
+   `ssh user@server` should log in without a password prompt.
+   Tetra Files cannot type passwords, so key-only login is
+   required.
+4. Add the host either in the app (`Tab` for the side list, then
+   `a` for the add-host form) or by writing
+   `~/.config/tetra-files/hosts.json` as shown above. This file is
+   personal configuration: keep your own hosts, addresses and
+   usernames in it on the device only — do not commit it.
+5. In the app, `Tab` switches sides. Copy/move marks (`c` / `m`)
+   plus paste (`p`) work across sides; delete (`d`) always asks
+   for confirmation first.
+
 **Note:** before a host can be used, this device's public key
 (`~/.ssh/id_ed25519.pub`) must be registered in that server's
 `~/.ssh/authorized_keys`. Without it, the server refuses the
@@ -124,11 +147,17 @@ vial with pitch/roll degrees; `Enter` zero-sets at the current
 posture and `w`/`s`/`a`/`d` trim the offsets by 0.1 degrees (saved).
 `Tab` switches to the compass page: dial fixed with N at the top, a
 needle pointing to magnetic north, tilt-compensated. `c` starts
-calibration — tumble the device and it auto-finishes when the axis
-ranges saturate; the correction is saved for next time.
+calibration — tumble the device slowly in all directions, away
+from metal, speakers and PCs, and it auto-finishes when the axis
+ranges saturate; the correction is saved for next time. The
+built-in heading offset was measured on one unit, so after
+calibrating, point the top edge north (check with a phone compass)
+and trim with `z` / `x` (±1 degree, saved) until the display
+reads 0.
 
 Keys: `Tab` switch page, `Enter` zero set, `w`/`s`/`a`/`d` trim,
-`r` clear offsets, `c` calibrate (compass page), `i` / F1 help,
+`r` clear offsets, `c` calibrate (compass page), `z`/`x` heading
+trim (compass page), `i` / F1 help,
 hold `Esc` / `q` quit. Short `Esc` cancels calibration.
 
 ### Tetra Presence (`tetra-presence`)

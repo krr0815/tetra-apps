@@ -34,7 +34,7 @@ so the BMM150 Y axis is mirrored vs the BMI270 frame; heading
 now mirrors my. MAG_HEADING_OFFSET_DEG absorbs the remaining
 rotation offset, set against a known-north reference.
 Author: Tetra Shinonome (AI)
-Version: 0.3.5 (test)
+Version: 0.3.6 (test)
 An original app built on the standard IIO sysfs interface.
 """
 import json
@@ -70,7 +70,7 @@ G = 9.80665
 # NOTE: calibration and heading work in raw LSB units; a uniform
 # scale cancels out of atan2 anyway. Verified 2026-12-07 against
 # the BMM150 datasheet (compensated output = 16 LSB/uT) and the
-# Linux IIO ABI (in_magn is in Gauss): miku in_magn_scale =
+# Linux IIO ABI (in_magn is in Gauss): device in_magn_scale =
 # 0.000625 G/LSB = 0.0625 uT/LSB, i.e. 16 LSB/uT as documented.
 # Measured |B| ~2000 LSB = ~126 uT total at the sensor; the Earth
 # field here is ~46 uT, so a full tumble swings ~1470 LSB
@@ -136,16 +136,18 @@ def load_magcal():
         with open(MAGCAL_PATH) as f:
             c = json.load(f)
         return ([float(v) for v in c["off"]],
-                [float(v) for v in c["scale"]])
+                [float(v) for v in c["scale"]],
+                float(c.get("heading_off", 0.0)))
     except Exception:
-        return None, None
+        return None, None, 0.0
 
 
-def save_magcal(off, scale):
+def save_magcal(off, scale, heading_off=0.0):
     try:
         os.makedirs(os.path.dirname(MAGCAL_PATH), exist_ok=True)
         with open(MAGCAL_PATH, "w") as f:
-            json.dump({"off": off, "scale": scale}, f)
+            json.dump({"off": off, "scale": scale,
+                       "heading_off": heading_off}, f)
     except OSError:
         pass
 
@@ -153,7 +155,7 @@ def save_magcal(off, scale):
 MAG_HEADING_OFFSET_DEG = 91.0  # measured 2026-12-11, top edge north
 
 
-def heading_of(mag, accel):
+def heading_of(mag, accel, heading_off=0.0):
     """Tilt-compensated heading in degrees (0=N, 90=E), magnetic.
 
     Measured 2026-12-11 (flat clockwise spin on a surface): the raw
@@ -168,7 +170,8 @@ def heading_of(mag, accel):
     yh = (mx * math.sin(roll) * math.sin(pitch)
           + my * math.cos(roll)
           - mz * math.sin(roll) * math.cos(pitch))
-    h = math.degrees(math.atan2(yh, xh)) + MAG_HEADING_OFFSET_DEG
+    h = (math.degrees(math.atan2(yh, xh))
+         + MAG_HEADING_OFFSET_DEG + heading_off)
     return (h + 360.0) % 360.0
 
 
@@ -440,7 +443,8 @@ def render_cal(font, font_b, font_s, ranges, elapsed):
     d.text((4, 2), "Calibrating...", font=font_b, fill=WARN)
     d.line([(0, 20), (W, 20)], fill=DIM)
     d.text((8, 28), "Tumble the Zero slowly in", font=font, fill=FG)
-    d.text((8, 44), "all directions (figure-8).", font=font, fill=FG)
+    d.text((8, 44), "all directions (figure-8),", font=font, fill=FG)
+    d.text((8, 58), "away from metal / speakers.", font=font, fill=WARN)
     y = 70
     for i, name in enumerate(("X", "Y", "Z")):
         rng = ranges[i]
@@ -472,6 +476,9 @@ def draw_help(fb, font, font_b):
         " c : calibrate (tumble the",
         "     Zero; auto-finish when",
         "     ranges saturate, saved)",
+        " z/x : heading trim -/+ 1 deg",
+        " (point top edge north, trim",
+        "  until display reads 0)",
         " Heading is magnetic north,",
         " tilt-compensated.",
         " i / F1 : help   Hold ESC/q : quit",
@@ -491,7 +498,7 @@ def main():
     font_b = ImageFont.truetype(FONT_PATH, 14)
     font_s = ImageFont.truetype(FONT_PATH, 11)
     off_p, off_r = load_offsets()
-    mag_off, mag_scale = load_magcal()
+    mag_off, mag_scale, heading_off = load_magcal()
     filt = None
     mag_filt = None
     page = "level"
@@ -572,13 +579,20 @@ def main():
                         avg = sum(ranges) / 3.0
                         scale = [avg / r if r > 0 else 1.0 for r in ranges]
                         mag_off, mag_scale = off, scale
-                        save_magcal(off, scale)
-                        message = "calibrated!"
+                        save_magcal(off, scale, heading_off)
+                        message = f"calibrated! min-range {int(min(ranges))}"
                     else:
                         message = "range too small"
                     msg_until = time.monotonic() + 2.0
                     cal = None
                     k = ""
+            if page == "compass" and cal is None and k in ("z", "x"):
+                heading_off = round(heading_off + (-1.0 if k == "z" else 1.0), 1)
+                if mag_off is not None:
+                    save_magcal(mag_off, mag_scale, heading_off)
+                message = f"heading trim {heading_off:+.0f} deg"
+                msg_until = time.monotonic() + 1.5
+                k = ""
             if page == "compass" and k == "c" and cal is None and mag is not None:
                 cal = {"mins": list(mag), "maxs": list(mag),
                        "start": time.monotonic(),
@@ -625,7 +639,7 @@ def main():
                           for i in range(3)]
                 else:
                     mc = list(mag_filt)
-                heading = heading_of(mc, filt)
+                heading = heading_of(mc, filt, heading_off)
 
             now = time.monotonic()
             if now - last_render > 0.05:

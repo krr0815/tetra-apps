@@ -785,7 +785,7 @@ class App:
             (" p paste     r rename", FG),
             (" n new folder  d delete", FG),
             (" i / F1 help   Hold ESC / q quit", FG),
-            (" hosts: needs miku pubkey", FG),
+            (" hosts: needs device pubkey", FG),
             (" side list: a add host", FG),
             ("Press any key", DIM),
         ]
@@ -986,7 +986,7 @@ class App:
         self.panes[h["name"]] = p
         self.order.append(h["name"])
         self.flash("added: " + name)
-        self.flash("server must have miku pubkey")
+        self.flash("server must have device pubkey")
         return True
 
     # ---------------- operations ----------------

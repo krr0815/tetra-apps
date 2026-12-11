@@ -1,5 +1,5 @@
 #!/bin/bash
-# JaTerm inner: runs on the VT as krr — wallpaper to fb, then fbterm with background
+# JaTerm inner: runs on the VT as your login user — wallpaper to fb, then fbterm with background
 echo -ne "\e[?25l"
 dd if=/usr/local/share/jaterm/wallpaper-bg.rgb565 of=/dev/fb0 bs=108800 count=1 2>/dev/null
 export FBTERM_BACKGROUND_IMAGE=1

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Cleaner - storage cache cleaner for Cardputer Zero (framebuffer).
-Shows cleanable cache sizes; Enter cleans them all.
+Shows cleanable cache sizes; Enter asks for confirmation, then cleans.
 Author: Tetra Shinonome (AI)
-Version: 1.0.2
+Version: 1.0.3
 An original app; it drives standard system tools (apt-get clean,
 journalctl --vacuum) and is not based on any existing program.
 """
@@ -341,7 +341,7 @@ def draw_help(fb, font, font_b):
     d = ImageDraw.Draw(img)
     d.text((6, 4), "Cleaner - Key Help", font=font_b, fill=(255, 210, 0))
     lines = [
-        (" Enter : clean all", FG),
+        (" Enter : clean (asks first)", FG),
         (" r : refresh sizes", FG),
         (" i / F1 : this help", FG),
         (" Hold ESC / q : quit", FG),
@@ -355,6 +355,31 @@ def draw_help(fb, font, font_b):
         d.text((8, y), text, font=font, fill=color)
         y += 16
     fb.show(img)
+
+
+def draw_confirm(fb, font, font_b, sizes):
+    """Warning screen before deleting anything. True = go ahead."""
+    img = Image.new("RGB", (W, H), (24, 14, 14))
+    d = ImageDraw.Draw(img)
+    d.rectangle([8, 8, W - 8, H - 8], outline=(255, 90, 90), width=2)
+    d.text((16, 14), "WARNING - delete caches?", font=font_b,
+           fill=(255, 120, 120))
+    y = 40
+    for name, size in sizes:
+        d.text((16, y), f"{name}", font=font, fill=FG)
+        d.text((W - 90, y), human(size), font=font, fill=FG)
+        y += 18
+    d.text((16, y + 2), "Journal keeps newest 16M.", font=font, fill=DIM)
+    d.text((16, H - 34), "y / Enter : DELETE", font=font_b,
+           fill=(255, 120, 120))
+    d.text((16, H - 18), "n / Esc : cancel", font=font, fill=FG)
+    fb.show(img)
+    while True:
+        k = read_key(0.3)
+        if k in ("y", "\r"):
+            return True
+        if k in ("n", "q", "\x1b"):
+            return False
 
 
 def main():
@@ -379,6 +404,9 @@ def main():
                 sizes = compute_sizes()
                 message = ""
             elif k == "\r":
+                if not draw_confirm(fb, font, font_b, sizes):
+                    message = "Cancelled."
+                    continue
                 before = sum(s for _, s in sizes)
                 fb.show(render(font, font_b, font_s, sizes, "Cleaning..."))
                 for _, _, clean_fn in TARGETS:

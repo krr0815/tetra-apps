@@ -1,6 +1,6 @@
 # Tetra app icons
 
-Launcher icons for the Tetra apps on miku (M5Stack Cardputer Zero),
+Launcher icons for the Tetra apps on the M5Stack Cardputer Zero,
 installed at `/usr/share/APPLaunch/share/images/tetra-<app>.png` (192x192).
 
 ## current/

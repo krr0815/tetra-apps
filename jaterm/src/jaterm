@@ -1,5 +1,5 @@
 #!/bin/bash
-# JaTerm launcher wrapper (user: krr)
+# JaTerm launcher wrapper (user: your login user)
 # 起動時のバックライト輝度を覚えておく（終了時に復元する）
 BRIGHT=$(cat /sys/class/backlight/backlight/brightness 2>/dev/null)
 
@@ -14,8 +14,8 @@ sleep 0.3
 # M5Stack CardputerZero 専用のコンソールキーマップを適用
 sudo loadkeys /usr/share/keymaps/tca8418_keypad_m5stack_keymap.map 2>/dev/null
 
-# 空きVTで一般ユーザー(krr)として JaTerm 本体（壁紙+fbterm+uim-skk）を起動
-sudo openvt -s -w -- su - krr -c "/usr/local/bin/jaterm-inner"
+# 空きVTで一般ユーザーとして JaTerm 本体（壁紙+fbterm+uim-skk）を起動
+sudo openvt -s -w -- su - "$USER" -c "/usr/local/bin/jaterm-inner"
 
 # fbterm が復元した壁紙の残像を消す（ランチャーが再描画しない上下の帯対策）
 sudo dd if=/dev/zero of=/dev/fb0 bs=108800 count=1 2>/dev/null
