@@ -537,16 +537,10 @@ def main():
                 while not read_key(0.2):
                     pass
                 last_render = 0.0
-    last_sensor = 0.0
-    pitch_raw = roll_raw = 0.0
-    mag = None
                 continue
             if k == "\t":
                 page = "compass" if page == "level" else "level"
                 last_render = 0.0
-    last_sensor = 0.0
-    pitch_raw = roll_raw = 0.0
-    mag = None
 
             now_s = time.monotonic()
             if now_s - last_sensor > 0.05:
