@@ -2,7 +2,7 @@
 """Cleaner - storage cache cleaner for Cardputer Zero (framebuffer).
 Shows cleanable cache sizes; Enter cleans them all.
 Author: Tetra Shinonome (AI)
-Version: 1.0.0
+Version: 1.0.2
 An original app; it drives standard system tools (apt-get clean,
 journalctl --vacuum) and is not based on any existing program.
 """
@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 W, H = 320, 170
 FB_PATH = "/dev/fb0"
-FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+FONT_PATH = "/usr/share/APPLaunch/share/font/NotoSansCJK-Regular.ttc"
 
 BG = (16, 18, 24)
 FG = (230, 230, 230)
@@ -67,6 +67,82 @@ class FB:
 
 _kb = {"dev": None}
 
+ESC_SHOW_SEC = 0.5
+ESC_HOLD_SEC = 1.9  # bar fills 0.5s->2.4s; Harbour SIGKILLs at 2.5s
+_esc = {"since": None, "cb": None, "base": None}
+
+# Harbour sends SIGINT at 1s ESC hold (SIGKILL at 2.5s) to external apps.
+# Ignore SIGINT so the dialog can show; we exit ourselves at 2.4s.
+import signal as _signal
+_signal.signal(_signal.SIGINT, _signal.SIG_IGN)
+
+
+class EscExit(Exception):
+    """Raised by read_key/read_event after ESC held SHOW+HOLD seconds."""
+
+
+def set_esc_overlay(fn):
+    _esc["cb"] = fn
+
+
+def _esc_capture_base():
+    """Snapshot current framebuffer so the dialog can sit on top of it."""
+    try:
+        with open("/dev/fb0", "rb") as fh:
+            raw = fh.read(W * H * 2)
+        img = Image.new("RGB", (W, H))
+        px = img.load()
+        i = 0
+        for y in range(H):
+            for x in range(W):
+                v = raw[i] | (raw[i + 1] << 8)
+                i += 2
+                px[x, y] = ((v >> 8) & 0xF8, (v >> 3) & 0xFC, (v << 3) & 0xF8)
+        return img
+    except OSError:
+        return Image.new("RGB", (W, H), (10, 10, 16))
+
+
+def esc_overlay_img(font, held):
+    if _esc["base"] is None:
+        _esc["base"] = _esc_capture_base()
+    img = _esc["base"].copy()
+    d = ImageDraw.Draw(img)
+    bw, bh = 224, 66
+    x0, y0 = (W - bw) // 2, (H - bh) // 2
+    d.rectangle([x0, y0, x0 + bw, y0 + bh], fill=(18, 18, 26),
+                outline=(255, 210, 0), width=2)
+    text = "Hold ESC to Exit"
+    tw = d.textlength(text, font=font)
+    d.text(((W - tw) / 2, y0 + 10), text, font=font, fill=(255, 210, 0))
+    bar_w = bw - 32
+    bx = x0 + 16
+    by = y0 + 38
+    d.rectangle([bx, by, bx + bar_w, by + 12], outline=(140, 140, 140))
+    prog = min(max((held - ESC_SHOW_SEC) / ESC_HOLD_SEC, 0.0), 1.0)
+    fill = int(bar_w * prog)
+    if fill > 0:
+        d.rectangle([bx + 1, by + 1, bx + fill, by + 11],
+                    fill=(255, 210, 0))
+    return img
+
+
+def _esc_poll():
+    """Call while waiting for keys: dialog after 1s, raise 3s after."""
+    if _esc["since"] is None:
+        return
+    held = time.monotonic() - _esc["since"]
+    if held < ESC_SHOW_SEC:
+        _esc["base"] = None
+        return
+    if held >= ESC_SHOW_SEC + ESC_HOLD_SEC:
+        _esc["since"] = None
+        _esc["base"] = None
+        raise EscExit()
+    if _esc["cb"] is not None:
+        _esc["cb"](held)
+
+
 
 def read_key(timeout=0.1):
     if _kb["dev"] is None:
@@ -88,31 +164,42 @@ def read_key(timeout=0.1):
             return ""
     dev = _kb["dev"]
     import select
-    r, _, _ = select.select([dev.fd], [], [], timeout)
-    if not r:
-        return ""
     keymap = {
-        evdev.ecodes.KEY_ESC: "\x1b",
         evdev.ecodes.KEY_ENTER: "\r",
         evdev.ecodes.KEY_KPENTER: "\r",
         evdev.ecodes.KEY_F1: "?",
     }
-    out = ""
-    try:
-        for ev in dev.read():
-            if ev.type == evdev.ecodes.EV_KEY and ev.value == 1:
-                if ev.code in keymap:
-                    out = keymap[ev.code]
-                else:
-                    try:
-                        name = evdev.ecodes.KEY[ev.code]
-                    except Exception:
+    deadline = time.monotonic() + timeout
+    while True:
+        remain = deadline - time.monotonic()
+        if remain <= 0 and _esc["since"] is None:
+            return ""
+        wait = 0.05 if _esc["since"] is not None else max(0.0, min(remain, 0.05))
+        r, _, _ = select.select([dev.fd], [], [], wait)
+        if r:
+            try:
+                for ev in dev.read():
+                    if ev.type != evdev.ecodes.EV_KEY:
                         continue
-                    if name.startswith("KEY_") and len(name) == 5:
-                        out = name[4:].lower()
-    except BlockingIOError:
-        pass
-    return out
+                    if ev.code == evdev.ecodes.KEY_ESC:
+                        if ev.value == 1:
+                            _esc["since"] = time.monotonic()
+                        elif ev.value == 0 and _esc["since"] is not None:
+                            _esc["since"] = None
+                            return "\x1b"
+                        continue
+                    if ev.value == 1:
+                        if ev.code in keymap:
+                            return keymap[ev.code]
+                        try:
+                            name = evdev.ecodes.KEY[ev.code]
+                        except Exception:
+                            continue
+                        if name.startswith("KEY_") and len(name) == 5:
+                            return name[4:].lower()
+            except BlockingIOError:
+                pass
+        _esc_poll()
 
 
 def dir_size(path):
@@ -237,7 +324,7 @@ def render(font, font_b, font_s, sizes, message):
     d.text((W - 8 - d.textlength(s, font=font), y + 7), s, font=font, fill=ACCENT)
     if message:
         d.text((8, 122), message, font=font, fill=GOOD)
-    d.text((4, 154), "Enter: clean  r: refresh  i: help  Esc: quit",
+    d.text((4, 154), "Enter:clean r:refresh i:help HoldESC:quit",
            font=font_s, fill=DIM)
     return img
 
@@ -250,7 +337,7 @@ def draw_help(fb, font, font_b):
         (" Enter : clean all", FG),
         (" r : refresh sizes", FG),
         (" i / F1 : this help", FG),
-        (" Esc / q : quit", FG),
+        (" Hold ESC / q : quit", FG),
         ("[JOURNAL]", (120, 220, 130)),
         (" keeps newest 16M of", FG),
         (" logs by design.", FG),
@@ -266,6 +353,7 @@ def draw_help(fb, font, font_b):
 def main():
     fb = FB()
     font = ImageFont.truetype(FONT_PATH, 13)
+    set_esc_overlay(lambda held: fb.show(esc_overlay_img(font, held)))
     font_b = ImageFont.truetype(FONT_PATH, 14)
     font_s = ImageFont.truetype(FONT_PATH, 11)
     sizes = compute_sizes()
@@ -274,7 +362,7 @@ def main():
         while True:
             fb.show(render(font, font_b, font_s, sizes, message))
             k = read_key(0.3)
-            if k in ("\x1b", "q"):
+            if k == "q":
                 break
             if k in ("i", "?"):
                 draw_help(fb, font, font_b)
@@ -294,6 +382,8 @@ def main():
                 sizes = compute_sizes()
                 freed = before - sum(s for _, s in sizes)
                 message = f"Freed {human(max(freed, 0))}!"
+    except EscExit:
+        pass
     finally:
         fb.close()
 

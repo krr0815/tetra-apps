@@ -2,7 +2,7 @@
 """tetra-files: local + remote file manager for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.3.2
+Version: 1.3.3
 An original app written from scratch by Tetra; it is not based on
 any existing program. Local files are handled directly. Remote
 sides are read from ~/.config/tetra-files/hosts.json (a JSON list
@@ -19,7 +19,7 @@ Note: before a host can be used, this device's public key
 Keys: j/k move, h/l page, g top, Tab side list, Enter open
 (images open in Tetra Images), Backspace parent, c copy-mark,
 m move-mark, p paste, r rename, n new folder, d delete, i/F1 help,
-Esc/q quit.
+Hold ESC (3s) or q quits.
 """
 
 import base64
@@ -267,9 +267,86 @@ def _open_kbd():
     return _kbd["dev"]
 
 
+ESC_SHOW_SEC = 0.5
+ESC_HOLD_SEC = 1.9  # bar fills 0.5s->2.4s; Harbour SIGKILLs at 2.5s
+_esc = {"since": None, "cb": None, "base": None}
+
+# Harbour sends SIGINT at 1s ESC hold (SIGKILL at 2.5s) to external apps.
+# Ignore SIGINT so the dialog can show; we exit ourselves at 2.4s.
+import signal as _signal
+_signal.signal(_signal.SIGINT, _signal.SIG_IGN)
+
+
+class EscExit(Exception):
+    """Raised by read_key/read_event after ESC held SHOW+HOLD seconds."""
+
+
+def set_esc_overlay(fn):
+    _esc["cb"] = fn
+
+
+def _esc_capture_base():
+    """Snapshot current framebuffer so the dialog can sit on top of it."""
+    try:
+        with open("/dev/fb0", "rb") as fh:
+            raw = fh.read(W * H * 2)
+        img = Image.new("RGB", (W, H))
+        px = img.load()
+        i = 0
+        for y in range(H):
+            for x in range(W):
+                v = raw[i] | (raw[i + 1] << 8)
+                i += 2
+                px[x, y] = ((v >> 8) & 0xF8, (v >> 3) & 0xFC, (v << 3) & 0xF8)
+        return img
+    except OSError:
+        return Image.new("RGB", (W, H), (10, 10, 16))
+
+
+def esc_overlay_img(font, held):
+    if _esc["base"] is None:
+        _esc["base"] = _esc_capture_base()
+    img = _esc["base"].copy()
+    d = ImageDraw.Draw(img)
+    bw, bh = 224, 66
+    x0, y0 = (W - bw) // 2, (H - bh) // 2
+    d.rectangle([x0, y0, x0 + bw, y0 + bh], fill=(18, 18, 26),
+                outline=(255, 210, 0), width=2)
+    text = "Hold ESC to Exit"
+    tw = d.textlength(text, font=font)
+    d.text(((W - tw) / 2, y0 + 10), text, font=font, fill=(255, 210, 0))
+    bar_w = bw - 32
+    bx = x0 + 16
+    by = y0 + 38
+    d.rectangle([bx, by, bx + bar_w, by + 12], outline=(140, 140, 140))
+    prog = min(max((held - ESC_SHOW_SEC) / ESC_HOLD_SEC, 0.0), 1.0)
+    fill = int(bar_w * prog)
+    if fill > 0:
+        d.rectangle([bx + 1, by + 1, bx + fill, by + 11],
+                    fill=(255, 210, 0))
+    return img
+
+
+def _esc_poll():
+    """Call while waiting for keys: dialog after 1s, raise 3s after."""
+    if _esc["since"] is None:
+        return
+    held = time.monotonic() - _esc["since"]
+    if held < ESC_SHOW_SEC:
+        _esc["base"] = None
+        return
+    if held >= ESC_SHOW_SEC + ESC_HOLD_SEC:
+        _esc["since"] = None
+        _esc["base"] = None
+        raise EscExit()
+    if _esc["cb"] is not None:
+        _esc["cb"](held)
+
+
 def read_event(timeout=0.25):
     """Return one key token: a printable char, or ENTER/ESC/TAB/BKSP/
-    UP/DOWN/LEFT/RIGHT/F1. None on timeout."""
+    UP/DOWN/LEFT/RIGHT/F1. None on timeout. Short ESC returns "ESC" on
+    release; holding ESC 3s raises EscExit with an overlay meanwhile."""
     if _kbd["pending"]:
         return _kbd["pending"].pop(0)
     try:
@@ -277,52 +354,62 @@ def read_event(timeout=0.25):
     except Exception:
         time.sleep(timeout)
         return None
-    dr, _, _ = select.select([dev.fd], [], [], timeout)
-    if not dr:
-        return None
     ec = evdev.ecodes
-    try:
-        events = list(dev.read())
-    except OSError:
-        return None
-    for ev in events:
-        if ev.type != ec.EV_KEY:
-            continue
-        if ev.code in (ec.KEY_LEFTSHIFT, ec.KEY_RIGHTSHIFT):
-            if ev.code == ec.KEY_LEFTSHIFT:
-                _kbd["shift_l"] = ev.value in (1, 2)
-            else:
-                _kbd["shift_r"] = ev.value in (1, 2)
-            continue
-        if ev.value not in (1, 2):
-            continue
-        tok = None
-        if ev.code == ec.KEY_ESC:
-            tok = "ESC"
-        elif ev.code in (ec.KEY_ENTER, ec.KEY_KPENTER):
-            tok = "ENTER"
-        elif ev.code == ec.KEY_TAB:
-            tok = "TAB"
-        elif ev.code == ec.KEY_BACKSPACE:
-            tok = "BKSP"
-        elif ev.code == ec.KEY_F1:
-            tok = "F1"
-        elif ev.code == ec.KEY_UP:
-            tok = "UP"
-        elif ev.code == ec.KEY_DOWN:
-            tok = "DOWN"
-        elif ev.code == ec.KEY_LEFT:
-            tok = "LEFT"
-        elif ev.code == ec.KEY_RIGHT:
-            tok = "RIGHT"
-        elif ev.code in CHAR_MAP:
-            plain, shifted = CHAR_MAP[ev.code]
-            tok = shifted if (_kbd["shift_l"] or _kbd["shift_r"]) else plain
-        if tok is not None:
-            _kbd["pending"].append(tok)
-    if _kbd["pending"]:
-        return _kbd["pending"].pop(0)
-    return None
+    deadline = time.monotonic() + timeout
+    while True:
+        remain = deadline - time.monotonic()
+        if remain <= 0 and _esc["since"] is None:
+            return None
+        wait = 0.05 if _esc["since"] is not None else max(0.0, min(remain, 0.05))
+        dr, _, _ = select.select([dev.fd], [], [], wait)
+        if dr:
+            try:
+                events = list(dev.read())
+            except OSError:
+                return None
+            for ev in events:
+                if ev.type != ec.EV_KEY:
+                    continue
+                if ev.code in (ec.KEY_LEFTSHIFT, ec.KEY_RIGHTSHIFT):
+                    if ev.code == ec.KEY_LEFTSHIFT:
+                        _kbd["shift_l"] = ev.value in (1, 2)
+                    else:
+                        _kbd["shift_r"] = ev.value in (1, 2)
+                    continue
+                if ev.code == ec.KEY_ESC:
+                    if ev.value == 1:
+                        _esc["since"] = time.monotonic()
+                    elif ev.value == 0 and _esc["since"] is not None:
+                        _esc["since"] = None
+                        _kbd["pending"].append("ESC")
+                    continue
+                if ev.value not in (1, 2):
+                    continue
+                tok = None
+                if ev.code in (ec.KEY_ENTER, ec.KEY_KPENTER):
+                    tok = "ENTER"
+                elif ev.code == ec.KEY_TAB:
+                    tok = "TAB"
+                elif ev.code == ec.KEY_BACKSPACE:
+                    tok = "BKSP"
+                elif ev.code == ec.KEY_F1:
+                    tok = "F1"
+                elif ev.code == ec.KEY_UP:
+                    tok = "UP"
+                elif ev.code == ec.KEY_DOWN:
+                    tok = "DOWN"
+                elif ev.code == ec.KEY_LEFT:
+                    tok = "LEFT"
+                elif ev.code == ec.KEY_RIGHT:
+                    tok = "RIGHT"
+                elif ev.code in CHAR_MAP:
+                    plain, shifted = CHAR_MAP[ev.code]
+                    tok = shifted if (_kbd["shift_l"] or _kbd["shift_r"]) else plain
+                if tok is not None:
+                    _kbd["pending"].append(tok)
+            if _kbd["pending"]:
+                return _kbd["pending"].pop(0)
+        _esc_poll()
 
 
 def close_kbd():
@@ -592,6 +679,7 @@ class App:
         self.clip = None  # {target, side, host, path, name, dir, mode}
         self.message = ""
         self.msg_err = False
+        set_esc_overlay(lambda held: self.show(esc_overlay_img(self.font, held)))
 
     # ---------------- drawing ----------------
 
@@ -689,7 +777,7 @@ class App:
             (" c copy-mark m move-mark", FG),
             (" p paste     r rename", FG),
             (" n new folder  d delete", FG),
-            (" i / F1 help   Esc / q quit", FG),
+            (" i / F1 help   Hold ESC / q quit", FG),
             (" hosts: needs miku pubkey", FG),
             (" side list: a add host", FG),
             ("Press any key", DIM),
@@ -1114,8 +1202,11 @@ class App:
                 continue
             pane = self.panes[self.side]
             self.message = ""
-            if ev in ("ESC", "q"):
+            if ev == "q":
                 break
+            if ev == "ESC":
+                self.draw()
+                continue
             if ev in ("i", "F1"):
                 self.draw_help()
                 ev2 = None
@@ -1209,6 +1300,8 @@ def main():
     try:
         app = App(mm)
         return app.run()
+    except EscExit:
+        return 0
     finally:
         mm.close()
         os.close(fd)

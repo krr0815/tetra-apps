@@ -2,12 +2,12 @@
 """tetra-systop: htop-like process monitor for Cardputer Zero (320x170 fb).
 
 Author: Tetra Shinonome (AI)
-Version: 1.0.0
+Version: 1.0.2
 An original implementation inspired by htop's interface concept;
 no code from htop is used.
 Aggregate + per-process CPU/MEM, optimized layout for
 the 320x170 LCD. Keys (evdev): j/k or Up/Down scroll, s toggles
-CPU/MEM sort, Esc/q quits.
+CPU/MEM sort, hold ESC (3s) or q quits.
 """
 import os
 import sys
@@ -19,6 +19,7 @@ import shutil
 W, H = 320, 170
 FB = "/dev/fb0"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+FONT_CJK = "/usr/share/APPLaunch/share/font/NotoSansCJK-Regular.ttc"
 
 try:
     import numpy as np
@@ -37,6 +38,82 @@ def image_to_rgb565(img):
 
 
 _kb = {"dev": None}
+
+ESC_SHOW_SEC = 0.5
+ESC_HOLD_SEC = 1.9  # bar fills 0.5s->2.4s; Harbour SIGKILLs at 2.5s
+_esc = {"since": None, "cb": None, "base": None}
+
+# Harbour sends SIGINT at 1s ESC hold (SIGKILL at 2.5s) to external apps.
+# Ignore SIGINT so the dialog can show; we exit ourselves at 2.4s.
+import signal as _signal
+_signal.signal(_signal.SIGINT, _signal.SIG_IGN)
+
+
+class EscExit(Exception):
+    """Raised by read_key/read_event after ESC held SHOW+HOLD seconds."""
+
+
+def set_esc_overlay(fn):
+    _esc["cb"] = fn
+
+
+def _esc_capture_base():
+    """Snapshot current framebuffer so the dialog can sit on top of it."""
+    try:
+        with open("/dev/fb0", "rb") as fh:
+            raw = fh.read(W * H * 2)
+        img = Image.new("RGB", (W, H))
+        px = img.load()
+        i = 0
+        for y in range(H):
+            for x in range(W):
+                v = raw[i] | (raw[i + 1] << 8)
+                i += 2
+                px[x, y] = ((v >> 8) & 0xF8, (v >> 3) & 0xFC, (v << 3) & 0xF8)
+        return img
+    except OSError:
+        return Image.new("RGB", (W, H), (10, 10, 16))
+
+
+def esc_overlay_img(font, held):
+    if _esc["base"] is None:
+        _esc["base"] = _esc_capture_base()
+    img = _esc["base"].copy()
+    d = ImageDraw.Draw(img)
+    bw, bh = 224, 66
+    x0, y0 = (W - bw) // 2, (H - bh) // 2
+    d.rectangle([x0, y0, x0 + bw, y0 + bh], fill=(18, 18, 26),
+                outline=(255, 210, 0), width=2)
+    text = "Hold ESC to Exit"
+    tw = d.textlength(text, font=font)
+    d.text(((W - tw) / 2, y0 + 10), text, font=font, fill=(255, 210, 0))
+    bar_w = bw - 32
+    bx = x0 + 16
+    by = y0 + 38
+    d.rectangle([bx, by, bx + bar_w, by + 12], outline=(140, 140, 140))
+    prog = min(max((held - ESC_SHOW_SEC) / ESC_HOLD_SEC, 0.0), 1.0)
+    fill = int(bar_w * prog)
+    if fill > 0:
+        d.rectangle([bx + 1, by + 1, bx + fill, by + 11],
+                    fill=(255, 210, 0))
+    return img
+
+
+def _esc_poll():
+    """Call while waiting for keys: dialog after 1s, raise 3s after."""
+    if _esc["since"] is None:
+        return
+    held = time.monotonic() - _esc["since"]
+    if held < ESC_SHOW_SEC:
+        _esc["base"] = None
+        return
+    if held >= ESC_SHOW_SEC + ESC_HOLD_SEC:
+        _esc["since"] = None
+        _esc["base"] = None
+        raise EscExit()
+    if _esc["cb"] is not None:
+        _esc["cb"](held)
+
 
 
 def read_key(timeout=0.1):
@@ -58,11 +135,8 @@ def read_key(timeout=0.1):
         except Exception:
             return ""
     dev = _kb["dev"]
-    r, _, _ = select.select([dev.fd], [], [], timeout)
-    if not r:
-        return ""
     keymap = {
-        evdev.ecodes.KEY_ESC: "\x1b", evdev.ecodes.KEY_Q: "q",
+        evdev.ecodes.KEY_Q: "q",
         evdev.ecodes.KEY_J: "j", evdev.ecodes.KEY_DOWN: "j",
         evdev.ecodes.KEY_K: "k", evdev.ecodes.KEY_UP: "k",
         evdev.ecodes.KEY_S: "s", evdev.ecodes.KEY_TAB: "\t",
@@ -70,14 +144,30 @@ def read_key(timeout=0.1):
         evdev.ecodes.KEY_H: "h",
         evdev.ecodes.KEY_I: "i", evdev.ecodes.KEY_F1: "?",
     }
-    out = ""
-    try:
-        for ev in dev.read():
-            if ev.type == evdev.ecodes.EV_KEY and ev.value == 1:
-                out = keymap.get(ev.code, out)
-    except (BlockingIOError, OSError):
-        pass
-    return out
+    deadline = time.monotonic() + timeout
+    while True:
+        remain = deadline - time.monotonic()
+        if remain <= 0 and _esc["since"] is None:
+            return ""
+        wait = 0.05 if _esc["since"] is not None else max(0.0, min(remain, 0.05))
+        r, _, _ = select.select([dev.fd], [], [], wait)
+        if r:
+            try:
+                for ev in dev.read():
+                    if ev.type != evdev.ecodes.EV_KEY:
+                        continue
+                    if ev.code == evdev.ecodes.KEY_ESC:
+                        if ev.value == 1:
+                            _esc["since"] = time.monotonic()
+                        elif ev.value == 0 and _esc["since"] is not None:
+                            _esc["since"] = None
+                            return "\x1b"
+                        continue
+                    if ev.value == 1 and ev.code in keymap:
+                        return keymap[ev.code]
+            except (BlockingIOError, OSError):
+                pass
+        _esc_poll()
 
 
 def read_total_cpu():
@@ -244,9 +334,17 @@ def main():
     ncpu = os.cpu_count() or 1
     font = ImageFont.truetype(FONT, 13)
     font_b = ImageFont.truetype(FONT, 13)
+    try:
+        font_cjk = ImageFont.truetype(FONT_CJK, 13)
+    except OSError:
+        font_cjk = font
 
     fb = open(FB, "r+b")
     mm = mmap.mmap(fb.fileno(), W * H * 2, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
+    def _esc_show(held):
+        mm.seek(0)
+        mm.write(image_to_rgb565(esc_overlay_img(font, held)))
+    set_esc_overlay(_esc_show)
     try:
         prev_total, prev_idle = read_total_cpu()
         prev_procs = read_procs()
@@ -270,7 +368,7 @@ def main():
                 (" j/k scroll", (225, 225, 225)),
                 ("[Common]", (120, 220, 130)),
                 (" i / F1 this help", (225, 225, 225)),
-                (" Esc / q quit", (225, 225, 225)),
+                (" Hold ESC / q quit", (225, 225, 225)),
                 ("Press any key", (150, 150, 150)),
             ]
             y = 20
@@ -316,14 +414,18 @@ def main():
             visible = (H - 50) // 15
             if page == 0:
                 draw.rectangle([0, 32, W, 47], fill=(30, 60, 35))
-                draw.text((2, 34), f"{'PID':>6} {'CPU%':>5} {'MEM%':>5} COMMAND",
-                          fill=(220, 255, 220), font=font)
+                head = f"{'PID':>6} {'CPU%':>5} {'MEM%':>5} "
+                draw.text((2, 34), head, fill=(220, 255, 220), font=font)
+                draw.text((2 + draw.textlength(head, font=font), 34),
+                          "COMMAND", fill=(220, 255, 220), font=font)
                 offset = max(0, min(offset, max(len(rows) - visible, 0)))
                 y = 50
                 for pid, pcpu, pmem, comm, _rss in rows[offset:offset + visible]:
-                    line = f"{pid:>6} {pcpu:4.0f}% {pmem:4.1f}% {comm[:20]}"
+                    prefix = f"{pid:>6} {pcpu:4.0f}% {pmem:4.1f}% "
                     col = (255, 220, 120) if pcpu >= 50 else (215, 215, 215)
-                    draw.text((2, y), line, fill=col, font=font)
+                    draw.text((2, y), prefix, fill=col, font=font)
+                    draw.text((2 + draw.textlength(prefix, font=font), y),
+                              comm[:20], fill=col, font=font_cjk)
                     y += 15
             else:
                 draw.rectangle([0, 32, W, 47], fill=(30, 60, 35))
@@ -345,7 +447,7 @@ def main():
                 y = 50
                 for label, value in lines[offset:offset + visible]:
                     draw.text((2, y), f"{label:<7}", fill=(150, 255, 170), font=font)
-                    draw.text((62, y), value[:32], fill=(225, 225, 225), font=font)
+                    draw.text((62, y), value[:32], fill=(225, 225, 225), font=font_cjk)
                     y += 15
             mm.seek(0)
             mm.write(image_to_rgb565(img))
@@ -356,8 +458,10 @@ def main():
                 k = read_key(0.1)
                 if not k:
                     continue
-                if k in ("\x1b", "q"):
+                if k == "q":
                     return 0
+                if k == "\x1b":
+                    break
                 if k in ("i", "?"):
                     show_help()
                     while not read_key(0.2):
@@ -386,6 +490,8 @@ def main():
                     sort_mem = not sort_mem
                     offset = 0
                     break
+    except EscExit:
+        pass
     finally:
         mm.close()
         fb.close()
