@@ -4,7 +4,7 @@
 Based on Demo_ImageViewer from CardputerZero/AppBuilder (MIT License),
 extended by Tetra Shinonome (AI): evdev keyboard input, thumbnail grid with
 paging, zoom/pan, lockscreen set/restore, key help, folder picker.
-Version: 1.2.4 (based on Demo_ImageViewer / demo-imgview 0.1)
+Version: 1.2.5 (based on Demo_ImageViewer / demo-imgview 0.1)
 
 Usage: viewer.py [dir] [start_name]
 Without <dir>, the folder saved by the in-app picker (f key) is used,
@@ -231,7 +231,12 @@ def _open_kbd():
     return _kbd_dev
 
 
+_key_pending = []
+
+
 def read_key():
+    if _key_pending:
+        return _key_pending.pop(0)
     # Patched by Tetra: read the physical keyboard via evdev instead of
     # stdin (APPLaunch has no TTY, so stdin never delivers key presses).
     # ESC: short press returns "\x1b" on release; holding 3s raises EscExit
@@ -280,10 +285,12 @@ def read_key():
                             _esc["since"] = time.monotonic()
                         elif ev.value == 0 and _esc["since"] is not None:
                             _esc["since"] = None
-                            return "\x1b"
+                            _key_pending.append("\x1b")
                         continue
                     if ev.value == 1 and ev.code in keymap:
-                        return keymap[ev.code]
+                        _key_pending.append(keymap[ev.code])
+                if _key_pending:
+                    return _key_pending.pop(0)
             except OSError:
                 return ""
         _esc_poll()

@@ -8,7 +8,7 @@ from the speaker; triple-tap takes a photo for Tetra.
 Events are appended to ~/tetra-presence/events.log so Tetra on the
 other side can notice and react in chat.
 Author: Tetra Shinonome (AI)
-Version: 1.1.3
+Version: 1.1.4
 An original app built on the standard IIO sysfs interface.
 
 Detection runs in its own thread at ~40 Hz: the render loop is too
@@ -311,7 +311,12 @@ def _esc_poll():
 
 
 
+_key_pending = []
+
+
 def read_key(timeout=0.02):
+    if _key_pending:
+        return _key_pending.pop(0)
     if _kb["dev"] is None:
         try:
             dev = None
@@ -360,17 +365,19 @@ def read_key(timeout=0.02):
                             _esc["since"] = time.monotonic()
                         elif ev.value == 0 and _esc["since"] is not None:
                             _esc["since"] = None
-                            return "\x1b"
+                            _key_pending.append("\x1b")
                         continue
                     if ev.value == 1:
                         if ev.code in keymap:
-                            return keymap[ev.code]
+                            _key_pending.append(keymap[ev.code])
                         try:
                             name = evdev.ecodes.KEY[ev.code]
                         except Exception:
                             continue
                         if name.startswith("KEY_") and len(name) == 5:
-                            return name[4:].lower()
+                            _key_pending.append(name[4:].lower())
+                if _key_pending:
+                    return _key_pending.pop(0)
             except BlockingIOError:
                 pass
         _esc_poll()

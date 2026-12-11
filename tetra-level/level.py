@@ -34,7 +34,7 @@ so the BMM150 Y axis is mirrored vs the BMI270 frame; heading
 now mirrors my. MAG_HEADING_OFFSET_DEG absorbs the remaining
 rotation offset, set against a known-north reference.
 Author: Tetra Shinonome (AI)
-Version: 0.3.8 (test)
+Version: 0.3.9 (test)
 An original app built on the standard IIO sysfs interface.
 """
 import json
@@ -291,7 +291,12 @@ def _esc_poll():
 
 
 
+_key_pending = []
+
+
 def read_key(timeout=0.01):
+    if _key_pending:
+        return _key_pending.pop(0)
     if _kb["dev"] is None:
         try:
             dev = None
@@ -341,17 +346,19 @@ def read_key(timeout=0.01):
                             _esc["since"] = time.monotonic()
                         elif ev.value == 0 and _esc["since"] is not None:
                             _esc["since"] = None
-                            return "\x1b"
+                            _key_pending.append("\x1b")
                         continue
                     if ev.value == 1:
                         if ev.code in keymap:
-                            return keymap[ev.code]
+                            _key_pending.append(keymap[ev.code])
                         try:
                             name = evdev.ecodes.KEY[ev.code]
                         except Exception:
                             continue
                         if name.startswith("KEY_") and len(name) == 5:
-                            return name[4:].lower()
+                            _key_pending.append(name[4:].lower())
+                if _key_pending:
+                    return _key_pending.pop(0)
             except BlockingIOError:
                 pass
         _esc_poll()

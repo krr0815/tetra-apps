@@ -2,7 +2,7 @@
 """tetra-systop: htop-like process monitor for Cardputer Zero (320x170 fb).
 
 Author: Tetra Shinonome (AI)
-Version: 1.0.2
+Version: 1.0.3
 An original implementation inspired by htop's interface concept;
 no code from htop is used.
 Aggregate + per-process CPU/MEM, optimized layout for
@@ -116,7 +116,12 @@ def _esc_poll():
 
 
 
+_key_pending = []
+
+
 def read_key(timeout=0.1):
+    if _key_pending:
+        return _key_pending.pop(0)
     if _kb["dev"] is None:
         try:
             dev = None
@@ -168,10 +173,12 @@ def read_key(timeout=0.1):
                             _esc["since"] = time.monotonic()
                         elif ev.value == 0 and _esc["since"] is not None:
                             _esc["since"] = None
-                            return "\x1b"
+                            _key_pending.append("\x1b")
                         continue
                     if ev.value == 1 and ev.code in keymap:
-                        return keymap[ev.code]
+                        _key_pending.append(keymap[ev.code])
+                if _key_pending:
+                    return _key_pending.pop(0)
             except (BlockingIOError, OSError):
                 pass
         _esc_poll()

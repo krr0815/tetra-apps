@@ -6,12 +6,12 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 
 | App | Package | Version | What it does |
 | --- | --- | --- | --- |
-| Tetra SysTop | `tetra-systop` | 1.0.2 | Process monitor + system info (Tab switches pages) |
-| Tetra Cleaner | `tetra-cleaner` | 1.0.4 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
+| Tetra SysTop | `tetra-systop` | 1.0.3 | Process monitor + system info (Tab switches pages) |
+| Tetra Cleaner | `tetra-cleaner` | 1.0.5 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
 | Tetra Images | `tetra-images` | 1.2.3 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, folder picker, zoom/pan, set-as-lockscreen |
 | Tetra Files | `tetra-files` | 1.3.4 | Local + remote (ssh hosts) file manager |
-| Tetra Level | `tetra-level` | 0.3.8 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
-| Tetra Presence | `tetra-presence` | 1.1.3 | Motion-sensor presence toy: pickup/shake/tap events, voice, photo |
+| Tetra Level | `tetra-level` | 0.3.9 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
+| Tetra Presence | `tetra-presence` | 1.1.4 | Motion-sensor presence toy: pickup/shake/tap events, voice, photo |
 | JaTerm | `jaterm` | — | Japanese terminal (fbterm + uim-skk); code archived here, not currently installed on the device |
 
 All six are Python/Pillow framebuffer apps for APPLaunch (they also
