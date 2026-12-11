@@ -12,6 +12,7 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 | Tetra Files | `tetra-files` | 1.3.4 | Local + remote (ssh hosts) file manager |
 | Tetra Level | `tetra-level` | 0.3.10 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
 | Tetra Presence | `tetra-presence` | 1.1.4 | Motion-sensor presence toy: pickup/shake/tap events, voice, photo |
+| Tetra TaskMgr | `tetra-taskmgr` | 1.0.0 | Windows Task Manager-like: Processes / Performance / Details tabs, End task |
 | JaTerm | `jaterm` | — | Japanese terminal (fbterm + uim-skk); code archived here, not currently installed on the device |
 
 All six are Python/Pillow framebuffer apps for APPLaunch (they also
@@ -171,13 +172,24 @@ the speaker; triple-tap takes a photo with the built-in camera.
 
 Keys: `i` / F1 help, hold `Esc` / `q` quit.
 
+### Tetra TaskMgr (`tetra-taskmgr`)
+
+A Windows Task Manager-like app, separate from Tetra SysTop.
+`Tab` cycles Processes / Performance / Details. Processes lists
+name, CPU%, memory and PID (`j`/`k` select, `s` sort CPU/Memory);
+`e` ends the selected task after a confirmation screen.
+Performance shows 60-second CPU and memory history graphs.
+Details shows PID, status, user, CPU, memory and command line.
+
+Keys: `Tab` switch tab, `j`/`k` select, `s` sort, `e` End task,
+`i` / F1 help, hold `Esc` / `q` quit.
+
 ## Notes
 
 - `tetra-images` is based on Demo_ImageViewer from
   CardputerZero/AppBuilder (MIT License) — see `tetra-images/NOTICE`.
-- The original Tetra face icons are archived under `icons/` (base64,
-  since this repo is text-only); the device currently uses simple
-  faceless pictogram icons to match the Harbour shell.
+- The Tetra face icons are archived under `icons/` (base64, since
+  this repo is text-only) and are the icons used on the device.
 
 ## Tested on
 
