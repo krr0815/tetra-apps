@@ -185,7 +185,8 @@ Keys: `i` / F1 help, hold `Esc` / `q` quit.
   — the only device these apps have been tested on so far.
 
 Requirements: a 320x170 framebuffer (`/dev/fb0`), Python 3 with
-Pillow and python3-evdev; passwordless sudo for Tetra Cleaner and
+Pillow, python3-evdev and python3-numpy
+(framebuffer RGB565 conversion); passwordless sudo for Tetra Cleaner and
 for Tetra Images' lockscreen feature. Tetra Level needs the BMI270 /
 BMM150 IIO devices; Tetra Presence needs the BMI270, the camera
 (`rpicam-still`), and the speaker. Tetra Files' remote sides need ssh/scp, a device key
