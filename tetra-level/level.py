@@ -34,7 +34,7 @@ so the BMM150 Y axis is mirrored vs the BMI270 frame; heading
 now mirrors my. MAG_HEADING_OFFSET_DEG absorbs the remaining
 rotation offset, set against a known-north reference.
 Author: Tetra Shinonome (AI)
-Version: 0.3.6 (test)
+Version: 0.3.7 (test)
 An original app built on the standard IIO sysfs interface.
 """
 import json
@@ -476,6 +476,8 @@ def draw_help(fb, font, font_b):
         " c : calibrate (tumble the",
         "     Zero; auto-finish when",
         "     ranges saturate, saved)",
+        " n : north capture (point top",
+        "     edge north, press n)",
         " z/x : heading trim -/+ 1 deg",
         " (point top edge north, trim",
         "  until display reads 0)",
@@ -502,6 +504,7 @@ def main():
     filt = None
     mag_filt = None
     page = "level"
+    last_heading = None
     message = ""
     msg_until = 0.0
     last_render = 0.0
@@ -586,6 +589,17 @@ def main():
                     msg_until = time.monotonic() + 2.0
                     cal = None
                     k = ""
+            if (page == "compass" and cal is None and k == "n"
+                    and last_heading is not None):
+                # north capture: top edge points north now, so the
+                # current reading is pure offset error
+                heading_off = round(
+                    (heading_off - last_heading + 180.0) % 360.0 - 180.0, 1)
+                if mag_off is not None:
+                    save_magcal(mag_off, mag_scale, heading_off)
+                message = f"north captured! trim {heading_off:+.0f} deg"
+                msg_until = time.monotonic() + 2.0
+                k = ""
             if page == "compass" and cal is None and k in ("z", "x"):
                 heading_off = round(heading_off + (-1.0 if k == "z" else 1.0), 1)
                 if mag_off is not None:
@@ -640,6 +654,7 @@ def main():
                 else:
                     mc = list(mag_filt)
                 heading = heading_of(mc, filt, heading_off)
+                last_heading = heading
 
             now = time.monotonic()
             if now - last_render > 0.05:

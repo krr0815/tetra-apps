@@ -10,7 +10,7 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 | Tetra Cleaner | `tetra-cleaner` | 1.0.3 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
 | Tetra Images | `tetra-images` | 1.2.3 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, folder picker, zoom/pan, set-as-lockscreen |
 | Tetra Files | `tetra-files` | 1.3.3 | Local + remote (ssh hosts) file manager |
-| Tetra Level | `tetra-level` | 0.3.6 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
+| Tetra Level | `tetra-level` | 0.3.7 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
 | Tetra Presence | `tetra-presence` | 1.1.2 | Motion-sensor presence toy: pickup/shake/tap events, voice, photo |
 | JaTerm | `jaterm` | — | Japanese terminal (fbterm + uim-skk); code archived here, not currently installed on the device |
 
@@ -152,12 +152,13 @@ from metal, speakers and PCs, and it auto-finishes when the axis
 ranges saturate; the correction is saved for next time. The
 built-in heading offset was measured on one unit, so after
 calibrating, point the top edge north (check with a phone compass)
-and trim with `z` / `x` (±1 degree, saved) until the display
-reads 0.
+and press `n` (north capture) to auto-correct the heading offset,
+or trim manually with `z` / `x` (±1 degree, saved) until the
+display reads 0.
 
 Keys: `Tab` switch page, `Enter` zero set, `w`/`s`/`a`/`d` trim,
-`r` clear offsets, `c` calibrate (compass page), `z`/`x` heading
-trim (compass page), `i` / F1 help,
+`r` clear offsets, `c` calibrate (compass page), `n` north capture
+(compass page), `z`/`x` heading trim (compass page), `i` / F1 help,
 hold `Esc` / `q` quit. Short `Esc` cancels calibration.
 
 ### Tetra Presence (`tetra-presence`)
