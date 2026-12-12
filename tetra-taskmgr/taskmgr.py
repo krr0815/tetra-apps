@@ -2,7 +2,7 @@
 """tetra-taskmgr: Windows Task Manager-like app for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.3.5
+Version: 1.3.6
 Tabs (Tab cycles): Performance / Processes / Details /
   Temperature / System.
 Processes: j/k select, s sort CPU/MEM, e = End task (asks first).
@@ -698,19 +698,21 @@ def main():
                     ("CPU", f"{pcpu:.1f}%"),
                     ("Memory", fmt_mb(rss)),
                 ]
-                y = 28
+                y = 26
                 for k, v in lines:
                     d.text((4, y), k, font=font, fill=ACCENT)
                     d.text((84, y), v, font=font, fill=FG)
-                    y += 15
+                    y += 14
                 d.text((4, y + 2), "Command:", font=font, fill=ACCENT)
                 cmd = read_cmdline(pid)
                 for i in range(2):
                     chunk = cmd[i * 40:(i + 1) * 40]
                     if not chunk:
                         break
-                    d.text((4, y + 17 + i * 13), chunk,
+                    d.text((4, y + 16 + i * 12), chunk,
                            font=font_s, fill=FG)
+            d.text((4, 156), "j/k select  e:End task",
+                   font=font_s, fill=DIM)
         elif page == 3:
             labels = [("CPU", (255, 120, 90)),
                       ("Battery", (120, 220, 130)),
