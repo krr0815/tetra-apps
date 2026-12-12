@@ -2,8 +2,8 @@
 """tetra-taskmgr: Windows Task Manager-like app for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.1.0
-Tabs (Tab cycles): Processes / Performance / Details.
+Version: 1.1.1
+Tabs (Tab cycles): Performance / Processes / Details.
 Processes: j/k select, s sort CPU/MEM, e = End task (asks first).
 Performance (shown first): CPU / Memory / Disk / Network
   history graphs in a 2x2 grid.
@@ -309,7 +309,7 @@ DIM = (150, 155, 165)
 ACCENT = (90, 170, 255)
 SEL_BG = (40, 70, 120)
 WARN = (255, 90, 90)
-TABS = ["Processes", "Performance", "Details"]
+TABS = ["Performance", "Processes", "Details"]
 
 
 def draw_tabs(d, font, page):
@@ -355,7 +355,7 @@ def main():
 
     set_esc_overlay(lambda held: show(esc_overlay_img(font, held)))
 
-    page = 1  # start on Performance
+    page = 0  # Performance first
     sel = 0
     sort_mem = False
     confirm_pid = None
@@ -430,7 +430,7 @@ def main():
             d.text((42, 96), "y: End task   n: Cancel",
                    font=font_s, fill=DIM)
             return img
-        if page == 0:
+        if page == 1:
             d.text((4, 23), "Name", font=font_s, fill=DIM)
             d.text((196, 23), "CPU%", font=font_s, fill=DIM)
             d.text((238, 23), "Memory", font=font_s, fill=DIM)
@@ -453,7 +453,7 @@ def main():
                    f"CPU {cpu_pct:.0f}%  Mem {mem_pct:.0f}%  "
                    f"{len(rows)} procs  e:End task",
                    font=font_s, fill=DIM)
-        elif page == 1:
+        elif page == 0:
             panels = [
                 ("CPU", cpu_hist, f"{cpu_pct:.0f}%", ACCENT, 100.0),
                 ("Memory", mem_hist, f"{mem_pct:.0f}%",
