@@ -4,11 +4,11 @@
 While this app runs, it watches the BMI270 accelerometer and reacts
 on screen when the device is picked up, shaken, tapped, tilted or
 put down. Tap sequences: double-tap plays Tetra's voice greeting
-from the speaker; triple-tap takes a photo for Tetra.
+from the speaker. (Camera/triple-tap removed 2026-12-12.)
 Events are appended to ~/tetra-presence/events.log so Tetra on the
 other side can notice and react in chat.
 Author: Tetra Shinonome (AI)
-Version: 1.2.4
+Version: 1.3.0
 An original app built on the standard IIO sysfs interface.
 
 Detection runs in its own thread at ~40 Hz: the render loop is too
@@ -203,10 +203,8 @@ class Detector(threading.Thread):
                 n = len(tap_times)
                 tap_times = []
                 suppress_until = now + 1.0
-                if n == 2:
+                if n >= 2:
                     self.q.put(("DOUBLE_TAP", "voice=hello"))
-                elif n >= 3:
-                    self.q.put(("TRIPLE_TAP", "camera"))
 
             if event:
                 self.q.put(event)
@@ -433,11 +431,10 @@ def draw_face(d, cx, cy, mood):
 
 MOOD_OF = {"SHAKE": "shake", "PICKUP": "pickup", "TAP": "tap",
            "TILT": "tilt", "PUTDOWN": "idle",
-           "DOUBLE_TAP": "pickup", "TRIPLE_TAP": "tap", "PHOTO": "pickup"}
+           "DOUBLE_TAP": "pickup"}
 LABEL_OF = {"SHAKE": "shaken!", "PICKUP": "picked up!", "TAP": "tapped!",
             "TILT": "tilted!", "PUTDOWN": "put down",
-            "DOUBLE_TAP": "hello!", "TRIPLE_TAP": "photo time!",
-            "PHOTO": "photo sent!"}
+            "DOUBLE_TAP": "hello!"}
 
 
 def play_hello():
@@ -469,7 +466,7 @@ def render(font, font_b, font_s, mood, last_event, last_time, count, ori):
         d.text((x, 40), "watching...", font=font_b, fill=FG)
         d.text((x, 62), "move me!", font=font, fill=DIM)
     d.text((x, 86), f"tilt {ori}", font=font, fill=DIM)
-    d.text((x, 108), "tap x2: voice  x3: photo", font=font_s, fill=DIM)
+    d.text((x, 108), "tap x2: voice", font=font_s, fill=DIM)
     d.text((x, 122), "Tetra reacts in chat", font=font_s, fill=DIM)
     d.text((4, 154), "i: help  Hold ESC: quit", font=font_s, fill=DIM)
     return img
@@ -485,7 +482,6 @@ def draw_help(fb, font, font_b):
         " pickup / shake / tap /",
         " tilt / put down.",
         " tap x2 : Tetra speaks",
-        " tap x3 : photo to Tetra",
         "Events go to Tetra,",
         "who reacts in chat.",
         " i / F1 : this help",
@@ -515,23 +511,7 @@ def main():
         except OSError:
             pass
 
-    emit("START", "tetra-presence app v1.1.2")
-
-    def take_photo():
-        try:
-            os.makedirs(PHOTO_DIR, exist_ok=True)
-            fname = time.strftime("photo_%H%M%S.jpg")
-            path = os.path.join(PHOTO_DIR, fname)
-            r = subprocess.run(
-                ["rpicam-still", "-o", path, "--width", "1280",
-                 "--height", "720", "-t", "600", "--nopreview"],
-                capture_output=True, timeout=20)
-            if r.returncode == 0 and os.path.exists(path):
-                emit("PHOTO", f"file={fname}")
-            else:
-                emit("ERROR", "photo capture failed")
-        except Exception as e:
-            emit("ERROR", f"photo {e}")
+    emit("START", "tetra-presence app v1.3.0")
 
     q = queue.Queue()
     det = Detector(q)
@@ -572,8 +552,6 @@ def main():
                 last_render = 0.0
                 if kind == "DOUBLE_TAP":
                     play_hello()
-                elif kind == "TRIPLE_TAP":
-                    threading.Thread(target=take_photo, daemon=True).start()
 
             if now > mood_until:
                 mood = "idle"
