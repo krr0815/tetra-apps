@@ -2,7 +2,7 @@
 """tetra-taskmgr: Windows Task Manager-like app for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.3.1
+Version: 1.3.2
 Tabs (Tab cycles): Performance / Processes / Details /
   Temperature / System.
 Processes: j/k select, s sort CPU/MEM, e = End task (asks first).
@@ -496,10 +496,10 @@ def main():
         print("numpy/PIL/evdev missing", file=sys.stderr)
         return 1
     ncpu = os.cpu_count() or 1
-    font = ImageFont.truetype(FONT, 12)
-    font_s = ImageFont.truetype(FONT, 11)
+    font = ImageFont.truetype(FONT, 13)
+    font_s = ImageFont.truetype(FONT, 12)
     try:
-        font_cjk = ImageFont.truetype(FONT_CJK, 12)
+        font_cjk = ImageFont.truetype(FONT_CJK, 13)
     except OSError:
         font_cjk = font
 
