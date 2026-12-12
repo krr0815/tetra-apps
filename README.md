@@ -11,7 +11,7 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 | Tetra Images | `tetra-images` | 1.2.5 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, folder picker, zoom/pan, set-as-lockscreen |
 | Tetra Files | `tetra-files` | 1.3.4 | Local + remote (ssh hosts) file manager |
 | Tetra Level | `tetra-level` | 0.3.11 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
-| Tetra Presence | `tetra-presence` | 1.2.0 | Motion-sensor presence toy: pickup/shake/tap events, voice, photo |
+| Tetra Presence | `tetra-presence` | 1.2.1 | Motion-sensor presence toy: pickup/shake/tap events, voice, photo |
 | Tetra TaskMgr | `tetra-taskmgr` | 1.3.6 | Windows Task Manager-like: Processes / Performance / Details tabs, End task |
 | JaTerm | `jaterm` | — | Japanese terminal (fbterm + uim-skk); code archived here, not currently installed on the device |
 

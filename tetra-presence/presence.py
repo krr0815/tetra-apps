@@ -8,7 +8,7 @@ from the speaker; triple-tap takes a photo for Tetra.
 Events are appended to ~/tetra-presence/events.log so Tetra on the
 other side can notice and react in chat.
 Author: Tetra Shinonome (AI)
-Version: 1.2.0
+Version: 1.2.1
 An original app built on the standard IIO sysfs interface.
 
 Detection runs in its own thread at ~40 Hz: the render loop is too
@@ -47,7 +47,10 @@ def _find_iio(name, fallback):
 
 IIO = _find_iio("bmi270", "/sys/bus/iio/devices/iio:device1")
 LOG = os.path.expanduser("~/tetra-presence/events.log")
-HELLO_WAV = os.path.expanduser("~/tetra-presence/hello.wav")
+_HELLO_USER = os.path.expanduser("~/tetra-presence/hello.wav")
+_HELLO_BUNDLED = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "hello.wav")
+HELLO_WAV = _HELLO_USER if os.path.exists(_HELLO_USER) else _HELLO_BUNDLED
 PHOTO_DIR = os.path.expanduser("~/tetra-presence/photos")
 
 BG = (16, 18, 24)
