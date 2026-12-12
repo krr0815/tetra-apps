@@ -2,10 +2,11 @@
 """tetra-taskmgr: Windows Task Manager-like app for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.0.0
+Version: 1.1.0
 Tabs (Tab cycles): Processes / Performance / Details.
 Processes: j/k select, s sort CPU/MEM, e = End task (asks first).
-Performance: CPU and memory history graphs.
+Performance (shown first): CPU / Memory / Disk / Network
+  history graphs in a 2x2 grid.
 Details: PID, state, user, command line of the selected process.
 Hold ESC or q quits. Press i for key help.
 """
@@ -235,6 +236,52 @@ def read_mem():
     return total, total - avail
 
 
+def read_disk_bytes():
+    """Total sectors read+written across whole disks, in bytes."""
+    total = 0
+    try:
+        with open("/proc/diskstats") as f:
+            for line in f:
+                p = line.split()
+                if len(p) < 14:
+                    continue
+                name = p[2]
+                if name.startswith(("loop", "ram")):
+                    continue
+                if any(c.isdigit() for c in name[-2:]) and "p" in name:
+                    continue  # partition (mmcblk0p1 etc.)
+                if name[-1].isdigit() and not name.startswith("mmcblk"):
+                    continue  # partition (sda1 etc.)
+                total += (int(p[5]) + int(p[9])) * 512
+    except OSError:
+        pass
+    return total
+
+
+def read_net_bytes():
+    """Total rx+tx bytes across non-loopback interfaces."""
+    total = 0
+    try:
+        with open("/proc/net/dev") as f:
+            for line in f.readlines()[2:]:
+                name, _, rest = line.partition(":")
+                if name.strip() == "lo":
+                    continue
+                v = rest.split()
+                total += int(v[0]) + int(v[8])
+    except (OSError, ValueError, IndexError):
+        pass
+    return total
+
+
+def fmt_rate(bps):
+    if bps >= 1024 * 1024:
+        return f"{bps / 1048576:.1f} MB/s"
+    if bps >= 1024:
+        return f"{bps / 1024:.0f} KB/s"
+    return f"{bps:.0f} B/s"
+
+
 def read_cmdline(pid):
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as f:
@@ -308,7 +355,7 @@ def main():
 
     set_esc_overlay(lambda held: show(esc_overlay_img(font, held)))
 
-    page = 0
+    page = 1  # start on Performance
     sel = 0
     sort_mem = False
     confirm_pid = None
@@ -318,12 +365,19 @@ def main():
     prev_procs = read_procs()
     cpu_hist = []
     mem_hist = []
+    disk_hist = []
+    net_hist = []
+    prev_disk = read_disk_bytes()
+    prev_net = read_net_bytes()
+    prev_t = time.monotonic()
+    disk_bps = net_bps = 0.0
     rows = []  # (pid, cpu%, rss_kb, comm, state, uid)
     cpu_pct = mem_pct = 0.0
     last_sample = 0.0
 
     def sample():
         nonlocal prev_total, prev_idle, prev_procs, rows, cpu_pct, mem_pct
+        nonlocal prev_disk, prev_net, prev_t, disk_bps, net_bps
         total, idle = read_total_cpu()
         dt = max(1, total - prev_total)
         cpu_pct = 100.0 * (1 - (idle - prev_idle) / dt)
@@ -344,8 +398,19 @@ def main():
         mem_pct = 100.0 * mem_used / max(1, mem_total)
         cpu_hist.append(cpu_pct)
         mem_hist.append(mem_pct)
+        now_t = time.monotonic()
+        dt_s = max(0.1, now_t - prev_t)
+        disk_now = read_disk_bytes()
+        net_now = read_net_bytes()
+        disk_bps = max(0, disk_now - prev_disk) / dt_s
+        net_bps = max(0, net_now - prev_net) / dt_s
+        prev_disk, prev_net, prev_t = disk_now, net_now, now_t
+        disk_hist.append(disk_bps)
+        net_hist.append(net_bps)
         del cpu_hist[:-60]
         del mem_hist[:-60]
+        del disk_hist[:-60]
+        del net_hist[:-60]
         prev_total, prev_idle, prev_procs = total, idle, procs
 
     sample()
@@ -389,20 +454,28 @@ def main():
                    f"{len(rows)} procs  e:End task",
                    font=font_s, fill=DIM)
         elif page == 1:
-            for j, (label, hist, pct, col) in enumerate([
-                    ("CPU", cpu_hist, cpu_pct, ACCENT),
-                    ("Memory", mem_hist, mem_pct, (120, 220, 130))]):
-                y0 = 30 + j * 62
-                d.text((4, y0), f"{label}  {pct:.0f}%",
-                       font=font, fill=FG)
-                gx, gy, gw, gh = 4, y0 + 16, W - 8, 38
+            panels = [
+                ("CPU", cpu_hist, f"{cpu_pct:.0f}%", ACCENT, 100.0),
+                ("Memory", mem_hist, f"{mem_pct:.0f}%",
+                 (120, 220, 130), 100.0),
+                ("Disk", disk_hist, fmt_rate(disk_bps),
+                 (255, 190, 90), None),
+                ("Network", net_hist, fmt_rate(net_bps),
+                 (220, 130, 255), None),
+            ]
+            for j, (label, hist, val, col, fixed_max) in enumerate(panels):
+                x0 = 4 + (j % 2) * 160
+                y0 = 26 + (j // 2) * 62
+                d.text((x0, y0), f"{label}  {val}", font=font_s, fill=FG)
+                gx, gy, gw, gh = x0, y0 + 15, 152, 40
                 d.rectangle([gx, gy, gx + gw, gy + gh],
                             outline=(90, 95, 110))
+                top = fixed_max or max(max(hist, default=1), 1024)
                 if len(hist) > 1:
                     pts = []
                     for i, v in enumerate(hist):
                         x = gx + gw * i / 59.0
-                        y = gy + gh - gh * min(v, 100) / 100.0
+                        y = gy + gh - gh * min(v, top) / top
                         pts.append((x, y))
                     d.line(pts, fill=col, width=2)
             d.text((4, 156), "60s history, 1s sampling",
