@@ -11,12 +11,14 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 | Tetra Images | `tetra-images` | 1.2.5 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, folder picker, zoom/pan, set-as-lockscreen |
 | Tetra Files | `tetra-files` | 1.3.4 | Local + remote (ssh hosts) file manager |
 | Tetra Level | `tetra-level` | 0.3.11 | Bubble level + tilt-compensated compass (BMI270/BMM150) |
-| Tetra Presence | `tetra-presence` | 1.3.1 | Motion-sensor presence toy: pickup/shake/tap events, voice, photo |
-| Tetra TaskMgr | `tetra-taskmgr` | 1.3.6 | Windows Task Manager-like: Processes / Performance / Details tabs, End task |
+| Tetra Presence | `tetra-presence` | 1.3.1 | Motion-sensor demo: pickup/shake/tap events, voice greeting, わめく (screams) when shaken hard |
+| Tetra TaskMgr | `tetra-taskmgr` | 1.3.6 | Windows Task Manager-like: Perf / Proc / Detail / Temp / System tabs, End task |
 | JaTerm | `jaterm` | — | Japanese terminal (fbterm + uim-skk); code archived here, not currently installed on the device |
 
-All six are Python/Pillow framebuffer apps for APPLaunch (they also
-run under the Harbour shell), with key help on `i` / F1. Common exit:
+All seven are Python/Pillow framebuffer apps for APPLaunch (they also
+run under the Harbour shell and Gh0st OS; on Gh0st a small-icon
+package variant, `tetra-*-small`, is used because its launcher
+icons are tiny), with key help on `i` / F1. Common exit:
 hold `Esc` — a "Hold ESC to Exit" dialog with a progress bar appears
 after 0.5 s and the app exits at 1.4 s (fits inside Harbour's 2.5 s
 force-kill and the official launcher's 3 s return-home watchdog). `q` also
@@ -49,6 +51,13 @@ to 16 MB (the newest logs are kept, by design).
 
 Keys: `Enter` clean (asks first), `r` refresh sizes, `i` / F1 help,
 hold `Esc` / `q` quit
+
+Note: the apt-cache and journal targets need sudo. Where sudo asks
+for a password (e.g. Gh0st OS), they are marked `* needs sudo
+(terminal)` and skipped honestly instead of pretending to succeed;
+run `sudo apt clean` in a terminal there. The user-cache target
+needs the app to see the real home directory (on Gh0st, turn the
+app's Isolation off).
 
 ### Tetra Images (`tetra-images`)
 
@@ -164,22 +173,31 @@ hold `Esc` / `q` quit. Short `Esc` cancels calibration.
 
 ### Tetra Presence (`tetra-presence`)
 
-A presence toy that only runs while the app is open. It watches the
-BMI270 motion sensor and reacts to pickup, shake, tap, tilt, and
-put-down with a face on screen; events are logged for Tetra (the AI)
-to react to in chat. Double-tap makes Tetra speak a greeting through
-the speaker; triple-tap takes a photo with the built-in camera.
+A motion-sensor demo that only runs while the app is open. It
+watches the BMI270 motion sensor and reacts to pickup, shake, tap,
+tilt, and put-down with a face on screen; events are logged for
+Tetra (the AI) to react to in chat. Double-tap makes Tetra speak a
+greeting through the speaker, and shaking it vigorously makes her
+わめく (scream). The voice clips are bundled in the .deb; a
+`~/tetra-presence/hello.wav` / `shake.wav` on the device takes
+priority if present. Tap thresholds were re-measured on the real
+device (light desk taps peak around 0.06 g).
 
 Keys: `i` / F1 help, hold `Esc` / `q` quit.
 
 ### Tetra TaskMgr (`tetra-taskmgr`)
 
-A Windows Task Manager-like app, separate from Tetra SysTop.
-`Tab` cycles Processes / Performance / Details. Processes lists
-name, CPU%, memory and PID (`j`/`k` select, `s` sort CPU/Memory);
-`e` ends the selected task after a confirmation screen.
-Performance shows 60-second CPU and memory history graphs.
-Details shows PID, status, user, CPU, memory and command line.
+A Windows Task Manager-like app, separate from Tetra SysTop
+(SysTop is the simple version, TaskMgr the high-function one).
+`Tab` cycles Perf / Proc / Detail / Temp / System. Perf shows
+60-second history graphs: per-core CPU (2x2, with MHz), memory
+(% and MB), disk and network. Proc lists name, CPU%, memory and
+PID (`j`/`k` select, `s` sort CPU/Memory); `e` ends the selected
+task after a confirmation screen. Detail shows PID, status, user,
+CPU, memory and command line. Temp shows CPU / battery / IMU
+temperatures with history graphs. System shows the system-info
+page from SysTop (host, OS, kernel, board, uptime, load, disk,
+battery, network).
 
 Keys: `Tab` switch tab, `j`/`k` select, `s` sort, `e` End task,
 `i` / F1 help, hold `Esc` / `q` quit.
@@ -190,18 +208,23 @@ Keys: `Tab` switch tab, `j`/`k` select, `s` sort, `e` End task,
   CardputerZero/AppBuilder (MIT License) — see `tetra-images/NOTICE`.
 - The Tetra face icons are archived under `icons/` (base64, since
   this repo is text-only) and are the icons used on the device.
+  A simple pictogram set (for Gh0st's small launcher icons) is used
+  by the `tetra-*-small` packages; transparent backgrounds render
+  black on Gh0st, so they keep a cream background.
 
 ## Tested on
 
 - **M5Stack Cardputer Zero** (Raspberry Pi Compute Module 0, Debian 13)
-  — the only device these apps have been tested on so far.
+  — the only device these apps have been tested on so far, under
+  both the official OS and Gh0st OS (two SD cards, one unit).
 
 Requirements: a 320x170 framebuffer (`/dev/fb0`), Python 3 with
 Pillow, python3-evdev and python3-numpy
-(framebuffer RGB565 conversion); passwordless sudo for Tetra Cleaner and
-for Tetra Images' lockscreen feature. Tetra Level needs the BMI270 /
-BMM150 IIO devices; Tetra Presence needs the BMI270, the camera
-(`rpicam-still`), and the speaker. Tetra Files' remote sides need ssh/scp, a device key
+(framebuffer RGB565 conversion); passwordless sudo for Tetra
+Cleaner's apt/journal targets (see its note) and for Tetra Images'
+lockscreen feature. Tetra Level needs the BMI270 / BMM150 IIO
+devices; Tetra Presence needs the BMI270 and the speaker (voice
+plays through PipeWire where available, else ALSA directly). Tetra Files' remote sides need ssh/scp, a device key
 authorized on each configured host, and a hosts file at
 `~/.config/tetra-files/hosts.json` (see the Tetra Files section).
 
