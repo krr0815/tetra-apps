@@ -7,7 +7,7 @@ Apps for the M5Stack Cardputer Zero, written by **Tetra Shinonome (AI)**.
 | App | Package | Version | What it does |
 | --- | --- | --- | --- |
 | Tetra SysTop | `tetra-systop` | 1.0.3 | Process monitor + system info (Tab switches pages) |
-| Tetra Cleaner | `tetra-cleaner` | 1.0.5 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
+| Tetra Cleaner | `tetra-cleaner` | 1.0.9 | Storage cache cleaner (apt cache, journal, tmp, user cache) |
 | Tetra Images | `tetra-images` | 1.2.5 (based on demo-imgview 0.1) | Image viewer: thumbnail grid, folder picker, zoom/pan, set-as-lockscreen |
 | Tetra Files | `tetra-files` | 1.3.4 | Local + remote (ssh hosts) file manager |
 | Tetra Level | `tetra-level` | 0.3.11 | Bubble level + tilt-compensated compass (BMI270/BMM150) |

@@ -2,7 +2,7 @@
 """Cleaner - storage cache cleaner for Cardputer Zero (framebuffer).
 Shows cleanable cache sizes; Enter asks for confirmation, then cleans.
 Author: Tetra Shinonome (AI)
-Version: 1.0.5
+Version: 1.0.9
 An original app; it drives standard system tools (apt-get clean,
 journalctl --vacuum) and is not based on any existing program.
 """
@@ -263,18 +263,40 @@ def human(n):
     return f"{n / 1024 ** 3:.2f}G"
 
 
+def sudo_available():
+    """True only if sudo works without a password prompt right now.
+
+    Gh0st OS gives no app root, and luka asks for a sudo password, so
+    `sudo -n ...` fails there. Checking first lets the UI say so
+    instead of silently cleaning nothing.
+    """
+    try:
+        return subprocess.run(["sudo", "-n", "true"], capture_output=True,
+                              timeout=10).returncode == 0
+    except Exception:
+        return False
+
+
+def _sudo_clean(args):
+    try:
+        r = subprocess.run(["sudo", "-n"] + args, capture_output=True,
+                           timeout=120)
+    except Exception:
+        return False
+    return r.returncode == 0
+
+
 def clean_apt():
-    subprocess.run(["sudo", "-n", "apt-get", "clean"],
-                   capture_output=True, timeout=120)
+    return _sudo_clean(["apt-get", "clean"])
 
 
 def clean_journal():
-    subprocess.run(["sudo", "-n", "journalctl", "--vacuum-size=16M"],
-                   capture_output=True, timeout=120)
+    return _sudo_clean(["journalctl", "--vacuum-size=16M"])
 
 
 def clean_tmp():
     now = time.time()
+    ok = True
     for root, dirs, files in os.walk("/tmp"):
         for fn in files:
             p = os.path.join(root, fn)
@@ -282,40 +304,47 @@ def clean_tmp():
                 if now - os.path.getmtime(p) > 86400:
                     os.remove(p)
             except OSError:
-                pass
+                ok = False
+    return ok
 
 
 def clean_user_cache():
     base = os.path.expanduser("~/.cache")
     try:
         names = os.listdir(base)
+    except FileNotFoundError:
+        return True
     except OSError:
-        return
+        return False
+    ok = True
     for name in names:
         p = os.path.join(base, name)
         try:
             if os.path.isdir(p) and not os.path.islink(p):
-                shutil.rmtree(p, ignore_errors=True)
+                shutil.rmtree(p)  # no ignore_errors: report failure
             else:
                 os.remove(p)
         except OSError:
-            pass
+            ok = False
+    return ok
 
 
+# (name, size_fn, clean_fn, needs_sudo)
 TARGETS = [
-    ("APT CACHE", lambda: dir_size("/var/cache/apt/archives"), clean_apt),
-    ("JOURNAL", journal_size, clean_journal),
-    ("TMP (OLD)", tmp_old_size, clean_tmp),
+    ("APT CACHE", lambda: dir_size("/var/cache/apt/archives"),
+     clean_apt, True),
+    ("JOURNAL", journal_size, clean_journal, True),
+    ("TMP (OLD)", tmp_old_size, clean_tmp, False),
     ("USER CACHE", lambda: dir_size(os.path.expanduser("~/.cache")),
-     clean_user_cache),
+     clean_user_cache, False),
 ]
 
 
 def compute_sizes():
-    return [(name, fn()) for name, fn, _ in TARGETS]
+    return [(name, fn()) for name, fn, _, _ in TARGETS]
 
 
-def render(font, font_b, font_s, sizes, message):
+def render(font, font_b, font_s, sizes, message, sudo_ok=True):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     du = shutil.disk_usage("/")
@@ -324,9 +353,11 @@ def render(font, font_b, font_s, sizes, message):
     d.line([(0, 20), (W, 20)], fill=DIM)
     y = 27
     total = 0
+    needs = {name for name, _, _, ns in TARGETS if ns}
     for name, size in sizes:
         total += size
-        d.text((8, y), name, font=font, fill=FG)
+        label = name + (" *" if name in needs and not sudo_ok else "")
+        d.text((8, y), label, font=font, fill=FG)
         s = human(size)
         d.text((W - 8 - d.textlength(s, font=font), y), s, font=font, fill=FG)
         y += 17
@@ -335,7 +366,11 @@ def render(font, font_b, font_s, sizes, message):
     s = human(total)
     d.text((W - 8 - d.textlength(s, font=font), y + 7), s, font=font, fill=ACCENT)
     if message:
-        d.text((8, 122), message, font=font, fill=GOOD)
+        for i, line in enumerate(message.split("\n")[:2]):
+            d.text((8, 118 + i * 16), line, font=font, fill=GOOD)
+    elif not sudo_ok:
+        d.text((8, 118), "* needs sudo (terminal)", font=font, fill=DIM)
+        d.text((8, 134), "  sudo apt clean", font=font, fill=DIM)
     d.text((4, 154), "Enter:clean r:refresh i:help HoldESC:quit",
            font=font_s, fill=DIM)
     return img
@@ -353,12 +388,15 @@ def draw_help(fb, font, font_b):
         ("[JOURNAL]", (120, 220, 130)),
         (" keeps newest 16M of", FG),
         (" logs by design.", FG),
+        ("* = needs sudo; on Gh0st", FG),
+        (" use terminal / Isolation", FG),
+        (" OFF for USER CACHE.", FG),
         ("Press any key", DIM),
     ]
-    y = 26
+    y = 24
     for text, color in lines:
         d.text((8, y), text, font=font, fill=color)
-        y += 16
+        y += 13
     fb.show(img)
 
 
@@ -375,6 +413,9 @@ def draw_confirm(fb, font, font_b, sizes):
         d.text((W - 90, y), human(size), font=font, fill=FG)
         y += 18
     d.text((16, y + 2), "Journal keeps newest 16M.", font=font, fill=DIM)
+    if not sudo_available():
+        d.text((16, y + 18), "* will be skipped (no sudo).",
+               font=font, fill=(255, 210, 0))
     d.text((16, H - 34), "y / Enter : DELETE", font=font_b,
            fill=(255, 120, 120))
     d.text((16, H - 18), "n / Esc : cancel", font=font, fill=FG)
@@ -394,10 +435,11 @@ def main():
     font_b = ImageFont.truetype(FONT_PATH, 14)
     font_s = ImageFont.truetype(FONT_PATH, 11)
     sizes = compute_sizes()
+    sudo_ok = sudo_available()
     message = ""
     try:
         while True:
-            fb.show(render(font, font_b, font_s, sizes, message))
+            fb.show(render(font, font_b, font_s, sizes, message, sudo_ok))
             k = read_key(0.3)
             if k == "q":
                 break
@@ -407,21 +449,34 @@ def main():
                     pass
             if k == "r":
                 sizes = compute_sizes()
+                sudo_ok = sudo_available()
                 message = ""
             elif k == "\r":
                 if not draw_confirm(fb, font, font_b, sizes):
                     message = "Cancelled."
                     continue
                 before = sum(s for _, s in sizes)
-                fb.show(render(font, font_b, font_s, sizes, "Cleaning..."))
-                for _, _, clean_fn in TARGETS:
+                fb.show(render(font, font_b, font_s, sizes,
+                               "Cleaning...", sudo_ok))
+                failed = []
+                for name, _, clean_fn, needs_sudo in TARGETS:
+                    if needs_sudo and not sudo_ok:
+                        failed.append(name)
+                        continue
                     try:
-                        clean_fn()
+                        if not clean_fn():
+                            failed.append(name)
                     except Exception:
-                        pass
+                        failed.append(name)
                 sizes = compute_sizes()
+                sudo_ok = sudo_available()
                 freed = before - sum(s for _, s in sizes)
-                message = f"Freed {human(max(freed, 0))}!"
+                message = f"Freed {human(max(freed, 0))}."
+                if failed:
+                    short = {"APT CACHE": "APT", "TMP (OLD)": "TMP",
+                         "USER CACHE": "USER"}
+                    message += "\nNot cleaned: " + ", ".join(
+                        short.get(n, n) for n in failed)
     except EscExit:
         pass
     finally:
