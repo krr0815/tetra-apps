@@ -8,14 +8,14 @@ from the speaker; triple-tap takes a photo for Tetra.
 Events are appended to ~/tetra-presence/events.log so Tetra on the
 other side can notice and react in chat.
 Author: Tetra Shinonome (AI)
-Version: 1.1.5
+Version: 1.2.0
 An original app built on the standard IIO sysfs interface.
 
 Detection runs in its own thread at ~40 Hz: the render loop is too
 slow to catch short tap impulses reliably (learned in v1.1.0).
-Light taps measured on the real device peak around 0.5 g of jerk,
-so tap detection uses per-sample vector delta with a low threshold
-plus an impulse-shape check, not a high magnitude threshold.
+Light desk taps re-measured 2026-12-12 peak at only ~0.06 g of
+vector delta (idle noise ~0.02 g); strong/hand taps reach >1 g.
+Tap threshold is therefore 0.04 g with an impulse-shape check.
 """
 import math
 import os
@@ -182,11 +182,11 @@ class Detector(threading.Thread):
 
             # --- light taps: short impulses in the accel vector ---
             if spike_start is None:
-                if now >= suppress_until and (delta > 0.30 or jerk > 0.38):
+                if now >= suppress_until and (delta > 0.04 or jerk > 0.05):
                     spike_start = now
                     spike_settle = 0
             else:
-                if delta < 0.12 and jerk < 0.20:
+                if delta < 0.02 and jerk < 0.03:
                     spike_settle += 1
                     if spike_settle >= 2:
                         if now - spike_start <= 0.30:
