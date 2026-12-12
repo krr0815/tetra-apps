@@ -8,7 +8,7 @@ from the speaker; triple-tap takes a photo for Tetra.
 Events are appended to ~/tetra-presence/events.log so Tetra on the
 other side can notice and react in chat.
 Author: Tetra Shinonome (AI)
-Version: 1.2.1
+Version: 1.2.2
 An original app built on the standard IIO sysfs interface.
 
 Detection runs in its own thread at ~40 Hz: the render loop is too
@@ -441,11 +441,16 @@ LABEL_OF = {"SHAKE": "shaken!", "PICKUP": "picked up!", "TAP": "tapped!",
 
 
 def play_hello():
-    try:
-        subprocess.Popen(["aplay", "-q", "-D", "plughw:1,0", HELLO_WAV],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception:
-        pass
+    # pw-play goes through PipeWire (reachable inside Gh0st's sandbox);
+    # aplay direct to the ES8389 is the fallback on the official OS.
+    for cmd in (["pw-play", HELLO_WAV],
+                ["aplay", "-q", "-D", "plughw:1,0", HELLO_WAV]):
+        try:
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            return
+        except Exception:
+            continue
 
 
 def render(font, font_b, font_s, mood, last_event, last_time, count, ori):
