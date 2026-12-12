@@ -2,8 +2,9 @@
 """tetra-taskmgr: Windows Task Manager-like app for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.2.1
-Tabs (Tab cycles): Performance / Processes / Details.
+Version: 1.3.0
+Tabs (Tab cycles): Performance / Processes / Details /
+  Temperature / System.
 Processes: j/k select, s sort CPU/MEM, e = End task (asks first).
 Performance (shown first): CPU / Memory / Disk / Network
   history graphs in a 2x2 grid.
@@ -305,6 +306,131 @@ def fmt_rate(bps):
     return f"{bps:.0f} B/s"
 
 
+def read_temps():
+    """(CPU, battery, IMU) temperatures in Celsius, None if absent."""
+    import glob
+    cpu = batt = imu = None
+    for z in glob.glob("/sys/class/thermal/thermal_zone*"):
+        try:
+            with open(z + "/type") as f:
+                t = f.read().strip()
+            with open(z + "/temp") as f:
+                v = int(f.read()) / 1000.0
+        except (OSError, ValueError):
+            continue
+        if "cpu" in t:
+            cpu = v
+        elif "bq" in t or "batt" in t:
+            batt = v
+    for dpath in glob.glob("/sys/bus/iio/devices/iio:device*"):
+        try:
+            with open(dpath + "/name") as f:
+                if f.read().strip() != "bmi270":
+                    continue
+            with open(dpath + "/in_temp_raw") as f:
+                raw = int(f.read())
+            with open(dpath + "/in_temp_scale") as f:
+                scale = float(f.read())
+            off = 0
+            try:
+                with open(dpath + "/in_temp_offset") as f:
+                    off = int(f.read())
+            except (OSError, ValueError):
+                pass
+            imu = (raw + off) * scale / 1000.0
+        except (OSError, ValueError):
+            continue
+    return cpu, batt, imu
+
+
+def system_info_lines():
+    import glob
+    import shutil
+    lines = []
+    try:
+        with open("/etc/hostname") as f:
+            lines.append(("HOST", f.read().strip()))
+    except OSError:
+        pass
+    try:
+        with open("/etc/os-release") as f:
+            for line in f:
+                if line.startswith("PRETTY_NAME="):
+                    lines.append(("OS", line.split("=", 1)[1]
+                                  .strip().strip('"')))
+                    break
+    except OSError:
+        pass
+    u = os.uname()
+    lines.append(("KERNEL", f"{u.release} {u.machine}"))
+    try:
+        with open("/proc/cpuinfo") as f:
+            for line in f:
+                if line.startswith("Model"):
+                    lines.append(("BOARD", line.split(":", 1)[1].strip()))
+                    break
+    except OSError:
+        pass
+    try:
+        with open("/proc/uptime") as f:
+            up = int(float(f.read().split()[0]))
+        lines.append(("UPTIME", f"{up // 3600}h {(up % 3600) // 60:02d}m"))
+    except OSError:
+        pass
+    lines.append(("LOAD", " ".join(f"{x:.2f}" for x in os.getloadavg())))
+    try:
+        du = shutil.disk_usage("/")
+        lines.append(("DISK /", f"{du.used / 2**30:.1f}/"
+                                f"{du.total / 2**30:.0f}G "
+                                f"{100 * du.used / du.total:.0f}%"))
+    except OSError:
+        pass
+    batt = "-"
+    for cap in glob.glob("/sys/class/power_supply/*/capacity"):
+        try:
+            with open(cap) as f:
+                pct = f.read().strip()
+            status = ""
+            try:
+                with open(cap.replace("capacity", "status")) as f:
+                    status = f.read().strip()
+            except OSError:
+                pass
+            batt = f"{pct}% {status}".strip()
+            break
+        except OSError:
+            continue
+    lines.append(("BATT", batt))
+    net = "none"
+    try:
+        import socket
+        for iface in sorted(os.listdir("/sys/class/net")):
+            if iface == "lo":
+                continue
+            try:
+                with open(f"/sys/class/net/{iface}/operstate") as f:
+                    if f.read().strip() != "up":
+                        continue
+            except OSError:
+                continue
+            ip = "-"
+            try:
+                import fcntl
+                import struct
+                sk = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                ip = socket.inet_ntoa(fcntl.ioctl(
+                    sk.fileno(), 0x8915,
+                    struct.pack("256s", iface[:15].encode()))[20:24])
+            except OSError:
+                pass
+            net = f"{iface} {ip}"
+            break
+    except OSError:
+        pass
+    lines.append(("NET", net))
+    return lines
+
+
 def read_cmdline(pid):
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as f:
@@ -332,7 +458,7 @@ DIM = (150, 155, 165)
 ACCENT = (90, 170, 255)
 SEL_BG = (40, 70, 120)
 WARN = (255, 90, 90)
-TABS = ["Performance", "Processes", "Details"]
+TABS = ["Perf", "Processes", "Details", "Temp", "System"]
 
 
 def draw_tabs(d, font, page):
@@ -399,6 +525,8 @@ def main():
     core_hist = [[] for _ in prev_cores]
     cpu_mhz = read_cpu_mhz()
     mem_used_mb = mem_total_mb = 0
+    temp_hist = [[], [], []]
+    temps = (None, None, None)
     rows = []  # (pid, cpu%, rss_kb, comm, state, uid)
     cpu_pct = mem_pct = 0.0
     last_sample = 0.0
@@ -407,7 +535,7 @@ def main():
         nonlocal prev_total, prev_idle, prev_procs, rows, cpu_pct, mem_pct
         nonlocal prev_disk, prev_net, prev_t, disk_bps, net_bps
         nonlocal prev_cores, core_pct, cpu_mhz
-        nonlocal mem_used_mb, mem_total_mb
+        nonlocal mem_used_mb, mem_total_mb, temps
         total, idle = read_total_cpu()
         dt = max(1, total - prev_total)
         cpu_pct = 100.0 * (1 - (idle - prev_idle) / dt)
@@ -439,6 +567,11 @@ def main():
                 core_hist[i].append(v)
                 del core_hist[i][:-60]
         cpu_mhz = read_cpu_mhz()
+        temps = read_temps()
+        for i, v in enumerate(temps):
+            if v is not None:
+                temp_hist[i].append(v)
+                del temp_hist[i][:-60]
         cpu_hist.append(cpu_pct)
         mem_hist.append(mem_pct)
         now_t = time.monotonic()
@@ -545,7 +678,7 @@ def main():
                     d.line(pts, fill=col, width=2)
             d.text((4, 156), "60s history, 1s sampling",
                    font=font_s, fill=DIM)
-        else:
+        elif page == 2:
             if rows and sel < len(rows):
                 pid, pcpu, rss, comm, state, uid = rows[sel]
                 lines = [
@@ -571,6 +704,35 @@ def main():
                            font=font_s, fill=FG)
             d.text((4, 156), "j/k select  e:End task",
                    font=font_s, fill=DIM)
+        elif page == 3:
+            labels = [("CPU", (255, 120, 90)),
+                      ("Battery", (120, 220, 130)),
+                      ("IMU (BMI270)", (90, 170, 255))]
+            for j, ((label, col), hist, v) in enumerate(
+                    zip(labels, temp_hist, temps)):
+                y0 = 26 + j * 42
+                val = f"{v:.1f}C" if v is not None else "-"
+                d.text((4, y0), f"{label}  {val}", font=font, fill=FG)
+                gx, gy, gw, gh = 150, y0 - 2, 166, 34
+                d.rectangle([gx, gy, gx + gw, gy + gh],
+                            outline=(90, 95, 110))
+                if len(hist) > 1:
+                    lo = min(min(hist) - 2, 20)
+                    hi = max(max(hist) + 2, 60)
+                    pts = []
+                    for i, tv in enumerate(hist):
+                        x = gx + gw * i / 59.0
+                        y = gy + gh - gh * (tv - lo) / (hi - lo)
+                        pts.append((x, y))
+                    d.line(pts, fill=col, width=2)
+            d.text((4, 156), "60s history, 1s sampling",
+                   font=font_s, fill=DIM)
+        else:
+            y = 28
+            for k, v in system_info_lines():
+                d.text((4, y), k, font=font_s, fill=DIM)
+                d.text((70, y), v[:34], font=font_cjk, fill=FG)
+                y += 15
         if message and now < msg_until:
             d.text((4, 140), message, font=font_s, fill=(255, 210, 0))
         return img
@@ -632,7 +794,7 @@ def main():
                 show(render())
                 continue
             if k == "\t":
-                page = (page + 1) % 3
+                page = (page + 1) % len(TABS)
             elif k == "j":
                 sel = min(sel + 1, max(0, len(rows) - 1))
             elif k == "k":
