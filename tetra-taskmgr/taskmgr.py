@@ -2,7 +2,7 @@
 """tetra-taskmgr: Windows Task Manager-like app for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.3.0
+Version: 1.3.1
 Tabs (Tab cycles): Performance / Processes / Details /
   Temperature / System.
 Processes: j/k select, s sort CPU/MEM, e = End task (asks first).
@@ -476,6 +476,15 @@ def draw_tabs(d, font, page):
     d.line([(0, 20), (W, 20)], fill=(90, 95, 110))
 
 
+def heat(pct):
+    """Subtle threshold colour for a percentage value."""
+    if pct >= 80:
+        return (255, 120, 100)
+    if pct >= 50:
+        return (255, 200, 110)
+    return FG
+
+
 def fmt_mb(kb):
     if kb >= 1024 * 1024:
         return f"{kb/1048576:.1f}G"
@@ -607,10 +616,10 @@ def main():
                    font=font_s, fill=DIM)
             return img
         if page == 1:
-            d.text((4, 23), "Name", font=font_s, fill=DIM)
-            d.text((196, 23), "CPU%", font=font_s, fill=DIM)
-            d.text((238, 23), "Memory", font=font_s, fill=DIM)
-            d.text((288, 23), "PID", font=font_s, fill=DIM)
+            d.text((4, 23), "Name", font=font_s, fill=ACCENT)
+            d.text((196, 23), "CPU%", font=font_s, fill=ACCENT)
+            d.text((238, 23), "Memory", font=font_s, fill=ACCENT)
+            d.text((288, 23), "PID", font=font_s, fill=ACCENT)
             per = 9
             start = max(0, min(sel - per + 1, max(0, len(rows) - per)))
             for i in range(per):
@@ -622,13 +631,13 @@ def main():
                 if idx == sel:
                     d.rectangle([2, y - 1, W - 2, y + 12], fill=SEL_BG)
                 d.text((4, y), comm[:24], font=font_cjk, fill=FG)
-                d.text((196, y), f"{pcpu:5.1f}", font=font, fill=FG)
+                d.text((196, y), f"{pcpu:5.1f}", font=font, fill=heat(pcpu))
                 d.text((238, y), fmt_mb(rss), font=font, fill=FG)
                 d.text((288, y), str(pid), font=font_s, fill=DIM)
             d.text((4, 156),
                    f"CPU {cpu_pct:.0f}%  Mem {mem_pct:.0f}%  "
                    f"{len(rows)} procs  e:End task",
-                   font=font_s, fill=DIM)
+                   font=font_s, fill=heat(max(cpu_pct, mem_pct)))
         elif page == 0:
             mhz = f" {cpu_mhz}MHz" if cpu_mhz else ""
             panels = [
@@ -644,7 +653,7 @@ def main():
             for j, (label, hist, val, col, fixed_max) in enumerate(panels):
                 x0 = 4 + (j % 2) * 160
                 y0 = 26 + (j // 2) * 62
-                d.text((x0, y0), f"{label}  {val}", font=font_s, fill=FG)
+                d.text((x0, y0), f"{label}  {val}", font=font_s, fill=col)
                 gx, gy, gw, gh = x0, y0 + 15, 152, 40
                 d.rectangle([gx, gy, gx + gw, gy + gh],
                             outline=(90, 95, 110))
@@ -691,10 +700,10 @@ def main():
                 ]
                 y = 28
                 for k, v in lines:
-                    d.text((4, y), k, font=font_s, fill=DIM)
+                    d.text((4, y), k, font=font_s, fill=ACCENT)
                     d.text((80, y), v, font=font_cjk, fill=FG)
                     y += 15
-                d.text((4, y + 2), "Command:", font=font_s, fill=DIM)
+                d.text((4, y + 2), "Command:", font=font_s, fill=ACCENT)
                 cmd = read_cmdline(pid)
                 for i in range(3):
                     chunk = cmd[i * 44:(i + 1) * 44]
@@ -712,7 +721,7 @@ def main():
                     zip(labels, temp_hist, temps)):
                 y0 = 26 + j * 42
                 val = f"{v:.1f}C" if v is not None else "-"
-                d.text((4, y0), f"{label}  {val}", font=font, fill=FG)
+                d.text((4, y0), f"{label}  {val}", font=font, fill=col)
                 gx, gy, gw, gh = 150, y0 - 2, 166, 34
                 d.rectangle([gx, gy, gx + gw, gy + gh],
                             outline=(90, 95, 110))
@@ -730,7 +739,7 @@ def main():
         else:
             y = 28
             for k, v in system_info_lines():
-                d.text((4, y), k, font=font_s, fill=DIM)
+                d.text((4, y), k, font=font_s, fill=ACCENT)
                 d.text((70, y), v[:34], font=font_cjk, fill=FG)
                 y += 15
         if message and now < msg_until:
