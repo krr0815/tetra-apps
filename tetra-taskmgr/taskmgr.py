@@ -2,7 +2,7 @@
 """tetra-taskmgr: Windows Task Manager-like app for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.3.2
+Version: 1.3.3
 Tabs (Tab cycles): Performance / Processes / Details /
   Temperature / System.
 Processes: j/k select, s sort CPU/MEM, e = End task (asks first).
@@ -458,7 +458,7 @@ DIM = (150, 155, 165)
 ACCENT = (90, 170, 255)
 SEL_BG = (40, 70, 120)
 WARN = (255, 90, 90)
-TABS = ["Perf", "Processes", "Details", "Temp", "System"]
+TABS = ["Perf", "Proc", "Detail", "Temp", "System"]
 
 
 def draw_tabs(d, font, page):
@@ -617,8 +617,8 @@ def main():
             return img
         if page == 1:
             d.text((4, 23), "Name", font=font_s, fill=ACCENT)
-            d.text((196, 23), "CPU%", font=font_s, fill=ACCENT)
-            d.text((238, 23), "Memory", font=font_s, fill=ACCENT)
+            d.text((172, 23), "CPU%", font=font_s, fill=ACCENT)
+            d.text((218, 23), "Memory", font=font_s, fill=ACCENT)
             d.text((288, 23), "PID", font=font_s, fill=ACCENT)
             per = 9
             start = max(0, min(sel - per + 1, max(0, len(rows) - per)))
@@ -631,8 +631,8 @@ def main():
                 if idx == sel:
                     d.rectangle([2, y - 1, W - 2, y + 12], fill=SEL_BG)
                 d.text((4, y), comm[:24], font=font_cjk, fill=FG)
-                d.text((196, y), f"{pcpu:5.1f}", font=font, fill=heat(pcpu))
-                d.text((238, y), fmt_mb(rss), font=font, fill=FG)
+                d.text((172, y), f"{pcpu:5.1f}", font=font, fill=heat(pcpu))
+                d.text((226, y), fmt_mb(rss), font=font, fill=FG)
                 d.text((288, y), str(pid), font=font_s, fill=DIM)
             d.text((4, 156),
                    f"CPU {cpu_pct:.0f}%  Mem {mem_pct:.0f}%  "
@@ -701,12 +701,12 @@ def main():
                 y = 28
                 for k, v in lines:
                     d.text((4, y), k, font=font_s, fill=ACCENT)
-                    d.text((80, y), v, font=font_cjk, fill=FG)
+                    d.text((84, y), v, font=font_cjk, fill=FG)
                     y += 15
                 d.text((4, y + 2), "Command:", font=font_s, fill=ACCENT)
                 cmd = read_cmdline(pid)
-                for i in range(3):
-                    chunk = cmd[i * 44:(i + 1) * 44]
+                for i in range(2):
+                    chunk = cmd[i * 40:(i + 1) * 40]
                     if not chunk:
                         break
                     d.text((4, y + 17 + i * 13), chunk,
@@ -740,7 +740,7 @@ def main():
             y = 28
             for k, v in system_info_lines():
                 d.text((4, y), k, font=font_s, fill=ACCENT)
-                d.text((70, y), v[:34], font=font_cjk, fill=FG)
+                d.text((74, y), v[:32], font=font_cjk, fill=FG)
                 y += 15
         if message and now < msg_until:
             d.text((4, 140), message, font=font_s, fill=(255, 210, 0))
