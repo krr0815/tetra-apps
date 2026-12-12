@@ -2,7 +2,7 @@
 """tetra-taskmgr: Windows Task Manager-like app for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.2.0
+Version: 1.2.1
 Tabs (Tab cycles): Performance / Processes / Details.
 Processes: j/k select, s sort CPU/MEM, e = End task (asks first).
 Performance (shown first): CPU / Memory / Disk / Network
@@ -517,22 +517,23 @@ def main():
                             outline=(90, 95, 110))
                 top = fixed_max or max(max(hist, default=1), 1024)
                 if j == 0 and core_hist:
-                    # per-core mini graphs inside the CPU panel
-                    n = len(core_hist)
-                    cw = gw // n
-                    for ci, ch in enumerate(core_hist):
-                        cx = gx + ci * cw
-                        if ci:
-                            d.line([cx, gy, cx, gy + gh],
-                                   fill=(70, 75, 90))
+                    # per-core mini graphs in a 2x2 grid (田の字)
+                    cw, chh = gw // 2, gh // 2
+                    d.line([gx + cw, gy, gx + cw, gy + gh],
+                           fill=(70, 75, 90))
+                    d.line([gx, gy + chh, gx + gw, gy + chh],
+                           fill=(70, 75, 90))
+                    for ci, ch in enumerate(core_hist[:4]):
+                        cx = gx + (ci % 2) * cw
+                        cy = gy + (ci // 2) * chh
                         if len(ch) > 1:
                             pts = []
                             for i, v in enumerate(ch):
                                 x = cx + 2 + (cw - 4) * i / 59.0
-                                y = gy + gh - gh * min(v, 100) / 100.0
+                                y = cy + chh - chh * min(v, 100) / 100.0
                                 pts.append((x, y))
                             d.line(pts, fill=col, width=1)
-                        d.text((cx + 3, gy + 2), f"{core_pct[ci]:.0f}",
+                        d.text((cx + 3, cy + 1), f"{core_pct[ci]:.0f}",
                                font=font_s, fill=DIM)
                     continue
                 if len(hist) > 1:
