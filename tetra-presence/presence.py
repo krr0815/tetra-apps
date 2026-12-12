@@ -8,7 +8,7 @@ from the speaker. (Camera/triple-tap removed 2026-12-12.)
 Events are appended to ~/tetra-presence/events.log so Tetra on the
 other side can notice and react in chat.
 Author: Tetra Shinonome (AI)
-Version: 1.3.0
+Version: 1.3.1
 An original app built on the standard IIO sysfs interface.
 
 Detection runs in its own thread at ~40 Hz: the render loop is too
@@ -51,6 +51,10 @@ _HELLO_USER = os.path.expanduser("~/tetra-presence/hello.wav")
 _HELLO_BUNDLED = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                               "hello.wav")
 HELLO_WAV = _HELLO_USER if os.path.exists(_HELLO_USER) else _HELLO_BUNDLED
+_SHAKE_USER = os.path.expanduser("~/tetra-presence/shake.wav")
+_SHAKE_BUNDLED = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "shake.wav")
+SHAKE_WAV = _SHAKE_USER if os.path.exists(_SHAKE_USER) else _SHAKE_BUNDLED
 PHOTO_DIR = os.path.expanduser("~/tetra-presence/photos")
 
 BG = (16, 18, 24)
@@ -437,17 +441,19 @@ LABEL_OF = {"SHAKE": "shaken!", "PICKUP": "picked up!", "TAP": "tapped!",
             "DOUBLE_TAP": "hello!"}
 
 
-def play_hello():
-    # pw-play goes through PipeWire (reachable inside Gh0st's sandbox);
-    # aplay direct to the ES8389 is the fallback on the official OS.
-    for cmd in (["pw-play", HELLO_WAV],
-                ["aplay", "-q", "-D", "plughw:1,0", HELLO_WAV]):
+def play_wav(path):
+    for cmd in (["pw-play", path],
+                ["aplay", "-q", "-D", "plughw:1,0", path]):
         try:
             subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL)
             return
         except Exception:
             continue
+
+
+def play_hello():
+    play_wav(HELLO_WAV)
 
 
 def render(font, font_b, font_s, mood, last_event, last_time, count, ori):
@@ -552,6 +558,8 @@ def main():
                 last_render = 0.0
                 if kind == "DOUBLE_TAP":
                     play_hello()
+                elif kind == "SHAKE":
+                    play_wav(SHAKE_WAV)
 
             if now > mood_until:
                 mood = "idle"
