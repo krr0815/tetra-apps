@@ -8,7 +8,7 @@ from the speaker; triple-tap takes a photo for Tetra.
 Events are appended to ~/tetra-presence/events.log so Tetra on the
 other side can notice and react in chat.
 Author: Tetra Shinonome (AI)
-Version: 1.2.2
+Version: 1.2.4
 An original app built on the standard IIO sysfs interface.
 
 Detection runs in its own thread at ~40 Hz: the render loop is too
@@ -106,7 +106,7 @@ class Detector(threading.Thread):
         spike_start = None
         spike_settle = 0
         tap_times = []
-        POLL = 0.025
+        POLL = 0.01
 
         while not self.stop_flag.is_set():
             try:
@@ -191,7 +191,7 @@ class Detector(threading.Thread):
             else:
                 if delta < 0.02 and jerk < 0.03:
                     spike_settle += 1
-                    if spike_settle >= 2:
+                    if spike_settle >= 1:
                         if now - spike_start <= 0.30:
                             if tap_times and spike_start - tap_times[-1] > 0.9:
                                 tap_times = []
@@ -199,7 +199,7 @@ class Detector(threading.Thread):
                         spike_start = None
                 elif now - spike_start > 0.35:
                     spike_start = None
-            if tap_times and now - tap_times[-1] > 0.9:
+            if tap_times and now - tap_times[-1] > 0.6:
                 n = len(tap_times)
                 tap_times = []
                 suppress_until = now + 1.0
