@@ -2,7 +2,7 @@
 """tetra-taskmgr: Windows Task Manager-like app for Cardputer Zero.
 
 Author: Tetra Shinonome (AI)
-Version: 1.1.1
+Version: 1.2.0
 Tabs (Tab cycles): Performance / Processes / Details.
 Processes: j/k select, s sort CPU/MEM, e = End task (asks first).
 Performance (shown first): CPU / Memory / Disk / Network
@@ -197,6 +197,29 @@ def read_total_cpu():
     return sum(vals), vals[3] + vals[4]
 
 
+def read_cores():
+    """Per-core (total, idle) jiffies from /proc/stat."""
+    cores = []
+    try:
+        with open("/proc/stat") as f:
+            for line in f:
+                if line.startswith("cpu") and line[3:4].isdigit():
+                    v = [int(x) for x in line.split()[1:]]
+                    cores.append((sum(v), v[3] + v[4]))
+    except OSError:
+        pass
+    return cores
+
+
+def read_cpu_mhz():
+    try:
+        with open("/sys/devices/system/cpu/cpu0/cpufreq/"
+                  "scaling_cur_freq") as f:
+            return int(f.read()) // 1000
+    except (OSError, ValueError):
+        return None
+
+
 def read_procs():
     procs = {}
     for name in os.listdir("/proc"):
@@ -371,6 +394,11 @@ def main():
     prev_net = read_net_bytes()
     prev_t = time.monotonic()
     disk_bps = net_bps = 0.0
+    prev_cores = read_cores()
+    core_pct = [0.0] * len(prev_cores)
+    core_hist = [[] for _ in prev_cores]
+    cpu_mhz = read_cpu_mhz()
+    mem_used_mb = mem_total_mb = 0
     rows = []  # (pid, cpu%, rss_kb, comm, state, uid)
     cpu_pct = mem_pct = 0.0
     last_sample = 0.0
@@ -378,6 +406,8 @@ def main():
     def sample():
         nonlocal prev_total, prev_idle, prev_procs, rows, cpu_pct, mem_pct
         nonlocal prev_disk, prev_net, prev_t, disk_bps, net_bps
+        nonlocal prev_cores, core_pct, cpu_mhz
+        nonlocal mem_used_mb, mem_total_mb
         total, idle = read_total_cpu()
         dt = max(1, total - prev_total)
         cpu_pct = 100.0 * (1 - (idle - prev_idle) / dt)
@@ -396,6 +426,19 @@ def main():
         rows = new_rows
         mem_total, mem_used = read_mem()
         mem_pct = 100.0 * mem_used / max(1, mem_total)
+        mem_used_mb = mem_used // 1024
+        mem_total_mb = mem_total // 1024
+        cores_now = read_cores()
+        if len(cores_now) == len(prev_cores):
+            core_pct = [
+                100.0 * (1 - (c[1] - p[1]) / max(1, c[0] - p[0]))
+                for c, p in zip(cores_now, prev_cores)]
+        prev_cores = cores_now
+        for i, v in enumerate(core_pct):
+            if i < len(core_hist):
+                core_hist[i].append(v)
+                del core_hist[i][:-60]
+        cpu_mhz = read_cpu_mhz()
         cpu_hist.append(cpu_pct)
         mem_hist.append(mem_pct)
         now_t = time.monotonic()
@@ -454,9 +497,11 @@ def main():
                    f"{len(rows)} procs  e:End task",
                    font=font_s, fill=DIM)
         elif page == 0:
+            mhz = f" {cpu_mhz}MHz" if cpu_mhz else ""
             panels = [
-                ("CPU", cpu_hist, f"{cpu_pct:.0f}%", ACCENT, 100.0),
-                ("Memory", mem_hist, f"{mem_pct:.0f}%",
+                ("CPU", cpu_hist, f"{cpu_pct:.0f}%{mhz}", ACCENT, 100.0),
+                ("Memory", mem_hist,
+                 f"{mem_pct:.0f}% {mem_used_mb}/{mem_total_mb}MB",
                  (120, 220, 130), 100.0),
                 ("Disk", disk_hist, fmt_rate(disk_bps),
                  (255, 190, 90), None),
@@ -471,6 +516,25 @@ def main():
                 d.rectangle([gx, gy, gx + gw, gy + gh],
                             outline=(90, 95, 110))
                 top = fixed_max or max(max(hist, default=1), 1024)
+                if j == 0 and core_hist:
+                    # per-core mini graphs inside the CPU panel
+                    n = len(core_hist)
+                    cw = gw // n
+                    for ci, ch in enumerate(core_hist):
+                        cx = gx + ci * cw
+                        if ci:
+                            d.line([cx, gy, cx, gy + gh],
+                                   fill=(70, 75, 90))
+                        if len(ch) > 1:
+                            pts = []
+                            for i, v in enumerate(ch):
+                                x = cx + 2 + (cw - 4) * i / 59.0
+                                y = gy + gh - gh * min(v, 100) / 100.0
+                                pts.append((x, y))
+                            d.line(pts, fill=col, width=1)
+                        d.text((cx + 3, gy + 2), f"{core_pct[ci]:.0f}",
+                               font=font_s, fill=DIM)
+                    continue
                 if len(hist) > 1:
                     pts = []
                     for i, v in enumerate(hist):
