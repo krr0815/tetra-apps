@@ -34,7 +34,7 @@ so the BMM150 Y axis is mirrored vs the BMI270 frame; heading
 now mirrors my. MAG_HEADING_OFFSET_DEG absorbs the remaining
 rotation offset, set against a known-north reference.
 Author: Tetra Shinonome (AI)
-Version: 0.3.10 (test)
+Version: 0.3.11 (test)
 An original app built on the standard IIO sysfs interface.
 """
 import json
@@ -49,8 +49,22 @@ from PIL import Image, ImageDraw, ImageFont
 W, H = 320, 170
 FB_PATH = "/dev/fb0"
 FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
-IIO = "/sys/bus/iio/devices/iio:device1"  # bmi270
-IIO_MAG = "/sys/bus/iio/devices/iio:device2"  # bmm150
+
+def _find_iio(name, fallback):
+    # IIO numbering differs between OS images (official vs Gh0st);
+    # find the device by its driver name instead of a fixed index.
+    import glob
+    for d in sorted(glob.glob("/sys/bus/iio/devices/iio:device*")):
+        try:
+            with open(os.path.join(d, "name")) as f:
+                if f.read().strip() == name:
+                    return d
+        except OSError:
+            pass
+    return fallback
+
+IIO = _find_iio("bmi270", "/sys/bus/iio/devices/iio:device1")
+IIO_MAG = _find_iio("bmm150", "/sys/bus/iio/devices/iio:device2")
 CALIB_PATH = os.path.expanduser("~/tetra-level/calib.json")
 MAGCAL_PATH = os.path.expanduser("~/tetra-level/magcal.json")
 
