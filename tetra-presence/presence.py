@@ -8,7 +8,7 @@ from the speaker. (Camera/triple-tap removed 2026-12-12.)
 Events are appended to ~/tetra-presence/events.log so Tetra on the
 other side can notice and react in chat.
 Author: Tetra Shinonome (AI)
-Version: 1.3.1
+Version: 1.3.2
 An original app built on the standard IIO sysfs interface.
 
 Detection runs in its own thread at ~40 Hz: the render loop is too
@@ -441,12 +441,21 @@ LABEL_OF = {"SHAKE": "shaken!", "PICKUP": "picked up!", "TAP": "tapped!",
             "DOUBLE_TAP": "hello!"}
 
 
+_player = None
+
+
 def play_wav(path):
+    # Never overlap: while a previous greeting/scream is still playing,
+    # skip starting another one (PipeWire mixes streams, so back-to-back
+    # plays would sound doubled). Polling also reaps finished children.
+    global _player
+    if _player is not None and _player.poll() is None:
+        return
     for cmd in (["pw-play", path],
                 ["aplay", "-q", "-D", "plughw:1,0", path]):
         try:
-            subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL)
+            _player = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
             return
         except Exception:
             continue
