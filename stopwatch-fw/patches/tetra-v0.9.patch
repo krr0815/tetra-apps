@@ -1,0 +1,74 @@
+diff --git a/esp32/components/muse/boards/board_m5stack_stopwatch.c b/esp32/components/muse/boards/board_m5stack_stopwatch.c
+index 9f7b255b..5c33702b 100644
+--- a/esp32/components/muse/boards/board_m5stack_stopwatch.c
++++ b/esp32/components/muse/boards/board_m5stack_stopwatch.c
+@@ -1690,6 +1690,7 @@ static muse_board_t s_board = {
+     .width = LCD_RES,
+     .height = LCD_RES,
+     .round = true,
++    .avatar_px = LCD_RES,   /* local patch: full-width avatar canvas (default fell back to 320 px, leaving the avatar small on the 466 px panel) */
+     .touch = true,
+     .diagonal_in = 1.75f,
+     .panel_w_mm = 43.8,   /* the CO5300 1.75" panel's display area, 43.76 mm */
+diff --git a/esp32/components/muse/muse_ui.c b/esp32/components/muse/muse_ui.c
+index 0d97f92d..45bcb6b1 100644
+--- a/esp32/components/muse/muse_ui.c
++++ b/esp32/components/muse/muse_ui.c
+@@ -1796,6 +1796,13 @@ static void move_muse_t(void *obj, int32_t t)
+ /* Eases Muse to `px` centred at `y`, from wherever it is now. */
+ static void move_muse(int px, int y)
+ {
++    /* Tetra local patch: the layout anchors the canvas by its bottom (the
++     * pixel Muse's blank bottom rows tuck behind the meter). A full-bleed
++     * personal avatar has no blank rows, so at full-panel size that pushed
++     * the canvas off the top of the screen and cut the head off. Never let
++     * the canvas top leave the screen. */
++    int min_y = px / 2 - s_h / 2;
++    if (y < min_y) y = min_y;
+     s_from_px = s_muse_src.header.w;
+     s_from_y = s_muse_y;
+     s_to_px = px;
+@@ -2899,6 +2906,8 @@ static void build_screen(void)
+     if (s_home) {
+         s_big_y = s_hg.muse_y;
+     }
++    /* Tetra local patch: same top clamp as move_muse for the initial place. */
++    if (s_big_y < s_canvas_px / 2 - s_h / 2) s_big_y = s_canvas_px / 2 - s_h / 2;
+ #if CONFIG_MUSE_BOARD_SPOTPEAR_ESP32_AI_128
+     /* The 128 px avatar ends at y=159; Japanese captions start at y=164. */
+     s_big_y = -25;
+diff --git a/esp32/main/avatar_sync.c b/esp32/main/avatar_sync.c
+index bba99d7e..5a28a735 100644
+--- a/esp32/main/avatar_sync.c
++++ b/esp32/main/avatar_sync.c
+@@ -441,7 +441,7 @@ static bool busy_with_reserve(size_t reserve) {
+            heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < reserve ||
+            !noise_tx_has_dma_headroom(NULL) || !noise_tx_has_contiguous_dma_headroom();
+ }
+-static bool busy(void) { return busy_with_reserve(48 * 1024); }
++static bool busy(void) { return busy_with_reserve(32 * 1024); } /* local patch for StopWatch: internal free idles at ~45K, under the stock 48K gate; WebP decode keeps its own 1 MiB PSRAM reserve */
+ static bool cancelled(unsigned generation) {
+     return generation != atomic_load(&s_generation) || atomic_load(&s_source) != MUSE_AVATAR_PERSONAL;
+ }
+diff --git a/esp32/main/avatar_webp.h b/esp32/main/avatar_webp.h
+index f2493b09..0fbc12b3 100644
+--- a/esp32/main/avatar_webp.h
++++ b/esp32/main/avatar_webp.h
+@@ -14,7 +14,7 @@
+ #include <stdbool.h>
+ 
+ /* The most avatar_webp_decode takes: output edge (opaque) and source edge. */
+-#define AVATAR_WEBP_MAX_EDGE 466
++#define AVATAR_WEBP_MAX_EDGE 352 /* Tetra: was 466 - smaller decode leaves PSRAM headroom for voice when the white matte is on */
+ #define AVATAR_WEBP_MAX_SOURCE 2048
+ 
+ typedef struct {
+@@ -26,7 +26,7 @@ typedef struct {
+ 
+ /* Internal avatar allocation reserve, shared by admission and the ESP-IDF
+  * allocator's checks. Not a new setting or an increase to the peak cap. */
+-#define AVATAR_WEBP_RESERVE_BYTES (1024u * 1024u)
++#define AVATAR_WEBP_RESERVE_BYTES (512u * 1024u) /* local patch for StopWatch: 1 MiB reserve starved WebP decode (no_memory) at ~2.1 MiB free PSRAM */
+ 
+ /* One decoder at a time. Live outputs continue to count against the budget.
+  * Large allocations use PSRAM exclusively on ESP-IDF. */
